@@ -1,0 +1,148 @@
+"""Read-only market data: commodities, markets, price/arrival history, forecasts. No login needed."""
+from __future__ import annotations
+
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from app.core.db import get_conn
+from app.core.lang import fill
+from app.core.timeutil import today_ist
+
+router = APIRouter(prefix="/v1", tags=["market data"])
+DISCLAIMER = {"en": "Forecasts are probabilistic estimates, not guaranteed prices. Not financial advice.",
+              "hi": "अनुमान संभावना पर आधारित हैं, गारंटीड भाव नहीं। यह वित्तीय सलाह नहीं है।",
+              "mr": "अंदाज शक्यतेवर आधारित आहेत, हमीभाव नाही. हा आर्थिक सल्ला नाही."}
+fill(DISCLAIMER, "public.DISCLAIMER")
+RANGES = {"1M": (31, "day"), "1Y": (366, "week"), "10Y": (3653, "month")}
+
+
+def _commodity_id(cur, code: str) -> int:
+    cur.execute("SELECT id FROM ref.commodities WHERE code=%s AND is_active", (code,))
+    r = cur.fetchone()
+    if not r:
+        raise HTTPException(404, f"Unknown or inactive commodity '{code}'")
+    return r[0]
+
+
+@router.get("/commodities")
+def commodities(conn=Depends(get_conn)):
+    with conn.cursor() as cur:
+        cur.execute("""SELECT code, name, names_i18n, category, storage_loss_pct_week, max_hold_days
+                       FROM ref.commodities WHERE is_active ORDER BY sort_order""")
+        return [{"code": c, "name": n, "names": i or {}, "category": k, "storage_loss_pct_week": float(sl),
+                 "max_hold_days": mh} for c, n, i, k, sl, mh in cur.fetchall()]
+
+
+@router.get("/markets")
+def markets(q: str | None = None, state: str | None = None, tier: int | None = Query(None, ge=1, le=3),
+            limit: int = Query(50, le=500), conn=Depends(get_conn)):
+    """Main APMCs only (sub-yards roll up into their parent). Search matches English or Marathi names."""
+    sql = """SELECT m.id, m.name, m.names_i18n, m.priority_tier, d.name, s.code,
+                    (SELECT count(*) FROM ref.markets c WHERE c.parent_market_id = m.id)
+             FROM ref.markets m JOIN ref.districts d ON d.id = m.district_id JOIN ref.states s ON s.id = d.state_id
+             WHERE m.is_active AND m.parent_market_id IS NULL"""
+    args: list = []
+    if q:
+        sql += " AND (m.name ILIKE %s OR m.names_i18n->>'mr' ILIKE %s)"
+        args += [f"%{q}%", f"%{q}%"]
+    if state:
+        sql += " AND s.code = %s"
+        args.append(state.upper())
+    if tier:
+        sql += " AND m.priority_tier <= %s"
+        args.append(tier)
+    sql += " ORDER BY m.priority_tier, m.name LIMIT %s"
+    args.append(limit)
+    with conn.cursor() as cur:
+        cur.execute(sql, args)
+        return [{"id": i, "name": n, "names": nm or {}, "tier": t, "district": d, "state": s, "sub_yards": k}
+                for i, n, nm, t, d, s, k in cur.fetchall()]
+
+
+@router.get("/markets/{market_id}/prices")
+def prices(market_id: int, commodity: str = "onion", range: str = Query("1M", pattern="^(1M|1Y|10Y)$"),
+           end: date | None = None, conn=Depends(get_conn)):
+    days, bucket = RANGES[range]
+    end = end or today_ist()
+    with conn.cursor() as cur:
+        cid = _commodity_id(cur, commodity)
+        cur.execute("SELECT name, names_i18n FROM ref.markets WHERE id=%s AND parent_market_id IS NULL", (market_id,))
+        m = cur.fetchone()
+        if not m:
+            raise HTTPException(404, "Market not found (use the main APMC id)")
+        cur.execute(f"""
+            WITH daily AS (
+              SELECT p.price_date,
+                     sum(p.arrival_tonnes) AS arr_t,           -- arrivals: main yard + sub-yards
+                     -- price: MAIN YARD only, as in the forecasts (features.build.group_daily). A sub-yard-only day
+                     -- has no price (shown as a gap), not the sub-yard's price under the market's name.
+                     coalesce(sum(p.modal_price*p.arrival_tonnes) FILTER (WHERE p.market_id = %(gid)s)
+                                / nullif(sum(p.arrival_tonnes) FILTER (WHERE p.market_id = %(gid)s), 0),
+                              avg(p.modal_price) FILTER (WHERE p.market_id = %(gid)s)) AS modal,
+                     min(p.min_price) FILTER (WHERE p.market_id = %(gid)s) AS mn,
+                     max(p.max_price) FILTER (WHERE p.market_id = %(gid)s) AS mx,
+                     bool_or(p.market_id = %(gid)s) AS main, bool_or(p.is_synthetic) AS syn
+              FROM mkt.v_prices_canonical p
+              WHERE p.market_id IN (SELECT id FROM ref.markets WHERE id=%(gid)s OR parent_market_id=%(gid)s)
+                AND p.commodity_id=%(cid)s AND p.price_date BETWEEN %(end)s - %(days)s AND %(end)s
+              GROUP BY p.price_date)
+            SELECT date_trunc('{bucket}', price_date)::date, avg(modal)::float, min(mn)::float, max(mx)::float,
+                   (sum(arr_t)*10)::float, bool_and(main), bool_or(syn), count(*)
+            FROM daily GROUP BY 1 ORDER BY 1""", {"gid": market_id, "cid": cid, "end": end, "days": days})
+        rows = cur.fetchall()
+    return {"market": {"id": market_id, "name": m[0], "names": m[1] or {}}, "commodity": commodity,
+            "range": range, "bucket": bucket, "unit": {"price": "Rs/qtl", "arrival": "qtl"},
+            "is_synthetic": any(r[6] for r in rows),
+            "points": [{"date": r[0].isoformat(), "modal": round(r[1]) if r[1] else None,
+                        "min": r[2], "max": r[3], "arrival_qtl": round(r[4]) if r[4] is not None else None,
+                        "main_yard_reported": r[5], "days": r[7]} for r in rows]}
+
+
+@router.get("/districts")
+def districts(state: str = "MH", conn=Depends(get_conn)):
+    """For the sign-up profile: districts of a state (names as stored in ref.districts)."""
+    with conn.cursor() as cur:
+        cur.execute("""SELECT d.name FROM ref.districts d JOIN ref.states s ON s.id=d.state_id
+                       WHERE s.code=%s ORDER BY d.name""", (state.upper(),))
+        names = [r[0] for r in cur.fetchall()]
+    if not names:
+        raise HTTPException(404, "Unknown state")
+    return {"state": state.upper(), "districts": names}
+
+
+@router.get("/states")
+def states(conn=Depends(get_conn)):
+    with conn.cursor() as cur:
+        cur.execute("""SELECT s.code, s.name FROM ref.states s WHERE EXISTS (SELECT 1 FROM ref.districts d WHERE d.state_id=s.id)
+                       ORDER BY s.name""")
+        return [{"code": c, "name": n} for c, n in cur.fetchall()]
+
+
+MAX_FORECAST_AGE_DAYS = 3      # same window the morning brief uses
+
+
+@router.get("/markets/{market_id}/forecast")
+def forecast(market_id: int, commodity: str = "onion", lang: str = "en", conn=Depends(get_conn)):
+    lang = lang if lang in DISCLAIMER else "en"
+    with conn.cursor() as cur:
+        cid = _commodity_id(cur, commodity)
+        cur.execute("""SELECT issue_date, target_date, horizon_days, target, p10::float, p50::float, p90::float,
+                              direction, confidence, low_confidence, drivers, summary, model_name, is_synthetic
+                       FROM ml.forecasts WHERE market_id=%s AND commodity_id=%s AND level='MARKET'
+                         AND issue_date = (SELECT max(issue_date) FROM ml.forecasts WHERE market_id=%s AND commodity_id=%s)
+                         AND issue_date > %s - %s
+                       ORDER BY target, horizon_days""", (market_id, cid, market_id, cid, today_ist(), MAX_FORECAST_AGE_DAYS))
+        rows = cur.fetchall()
+    if not rows:     # none, or the newest is stale (market stopped reporting / forecasting job down)
+        raise HTTPException(404, "No current forecast for this market")
+    out = {"issue_date": rows[0][0].isoformat(), "market_id": market_id, "commodity": commodity,
+           "is_synthetic": any(r[13] for r in rows), "disclaimer": DISCLAIMER[lang], "price": [], "arrival": []}
+    for r in rows:
+        item = {"horizon_days": r[2], "target_date": r[1].isoformat(), "p10": round(r[4]), "p50": round(r[5]),
+                "p90": round(r[6]), "direction": r[7], "confidence": round(float(r[8]), 2), "low_confidence": r[9],
+                "drivers": r[10] or [], "model": r[12]}
+        if r[3] == "PRICE":
+            item["summary"] = (r[11] or {}).get(lang)
+        out[r[3].lower()].append(item)
+    return out

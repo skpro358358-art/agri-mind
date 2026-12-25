@@ -1,0 +1,10 @@
+code,name,category,hs_codes,agmarknet_id,msamb_code,is_active,sort_order,storage_loss_pct_week,max_hold_days,name_hi,name_mr,name_gu,name_kn,name_te,name_ta,notes
+onion,Onion,VEGETABLE,070310,23,08035,true,1,1.0,28,प्याज,कांदा,ડુંગળી,ಈರುಳ್ಳಿ,ఉల్లిపాయ,வெங்காயம்,Rabi onion stores for months; kharif onion much less
+tomato,Tomato,VEGETABLE,070200,65,08071,true,2,15,7,टमाटर,टोमॅटो,ટામેટા,ಟೊಮ್ಯಾಟೊ,టమాటా,தக்காளி,Highly perishable: advisor only looks up to 7 days
+potato,Potato,VEGETABLE,070190,24,08007,true,3,1.0,28,आलू,बटाटा,બટાકા,ಆಲೂಗಡ್ಡೆ,బంగాళాదుంప,உருளைக்கிழங்கு,Loss assumes cold storage
+garlic,Garlic,VEGETABLE,070320,25,08045,true,4,0.5,28,लहसुन,लसूण,લસણ,ಬೆಳ್ಳುಳ್ಳಿ,వెల్లుల్లి,பூண்டு,Dry garlic stores well
+green_chilli,Green Chilli,VEGETABLE,070960,73,10013,false,5,15,7,हरी मिर्च,हिरवी मिरची,લીલા મરચાં,ಹಸಿ ಮೆಣಸಿನಕಾಯಿ,పచ్చిమిర్చి,பச்சை மிளகாய்,HS 070960 also covers capsicum
+ginger,Ginger (green),SPICE,091011,87,08002,false,6,2.0,28,अदरक,आले,આદુ,ಶುಂಠಿ,అల్లం,இஞ்சி,Agmarknet name Ginger(Green)
+pomegranate,Pomegranate,FRUIT,081090,160,07007,false,7,5.0,14,अनार,डाळिंब,દાડમ,ದಾಳಿಂಬೆ,దానిమ్మ,மாதுளை,HS 081090 also covers other fruits: trade figures are an upper bound
+grapes,Grapes,FRUIT,080610,22,07008,false,8,10,7,अंगूर,द्राक्षे,દ્રાક્ષ,ದ್ರಾಕ್ಷಿ,ద్రాక్ష,திராட்சை,Fresh table grapes
+banana,Banana,FRUIT,080390,19,07014,false,9,15,7,केला,केळी,કેળાં,ಬಾಳೆಹಣ್ಣು,అరటిపండు,வாழைப்பழம்,Ripens fast once harvested

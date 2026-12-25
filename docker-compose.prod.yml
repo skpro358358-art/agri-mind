@@ -1,0 +1,90 @@
+# Production on one server (e.g. 4 vCPU / 8 GB / 100 GB SSD, Ubuntu 24.04, in an Indian region for DPDP).
+#   cp .env.example .env    # fill in every secret, ALLOW_SYNTHETIC_DATA=false, DOMAIN, ADMIN_DOMAIN, ACME_EMAIL, CORS_ORIGINS
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Only Caddy is reachable from the internet (80/443, automatic HTTPS). Postgres and Redis stay on the private network.
+name: agrimind
+
+x-app: &app
+  build: {context: ., dockerfile: backend/Dockerfile}
+  image: agrimind-backend:latest
+  env_file: .env
+  environment:
+    ENV: prod
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-agrimind}:${POSTGRES_PASSWORD:?set in .env}@db:5432/${POSTGRES_DB:-agrimind}
+    REDIS_URL: redis://redis:6379/0
+  volumes: [rawdata:/srv/backend/data/raw, reports:/srv/reports]
+  restart: unless-stopped
+  depends_on:
+    db: {condition: service_healthy}
+    redis: {condition: service_started}
+  logging: {driver: json-file, options: {max-size: "20m", max-file: "5"}}
+
+services:
+  db:
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agrimind}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-agrimind}
+    volumes: [pgdata:/var/lib/postgresql/data]        # schema comes from the migrate service, not initdb
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agrimind}"], interval: 10s}
+    restart: unless-stopped
+    shm_size: 256mb
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb"]
+    restart: unless-stopped
+
+  migrate:                          # runs pending migrations, then exits; api/jobs wait for it
+    <<: *app
+    command: ["python", "-m", "app.core.migrate"]
+    restart: "no"
+    healthcheck: {disable: true}      # the image's check probes the API port; this service has none
+
+  api:
+    <<: *app
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_started}
+
+  jobs:                             # daily data → forecasts → alerts schedule (python -m app.jobs --list)
+    <<: *app
+    command: ["python", "-m", "app.jobs"]
+    healthcheck: {disable: true}      # no web server here; see logs instead
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  notify:                           # sends due briefs/alerts every 5 minutes
+    <<: *app
+    command: ["sh", "-c", "while true; do python -m app.notify.cli dispatch; sleep 300; done"]
+    healthcheck: {disable: true}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  backup:                           # nightly pg_dump at 02:30 IST, keeps 14 days; copy /backups off the server too
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Asia/Kolkata
+    volumes: [./deploy/backup.sh:/backup.sh:ro, backups:/backups]
+    entrypoint: ["sh", "/backup.sh", "${POSTGRES_USER:-agrimind}", "${POSTGRES_DB:-agrimind}"]
+    depends_on: {db: {condition: service_healthy}}
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?api domain, e.g. api.agrimind.in}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?admin domain, e.g. admin.agrimind.in}
+      ACME_EMAIL: ${ACME_EMAIL:?email for Let's Encrypt}
+      ADMIN_ALLOW: ${ADMIN_ALLOW:-0.0.0.0/0}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./admin/out:/srv/admin:ro            # build it first: cd admin && npm ci && npm run build
+      - caddydata:/data
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes: {pgdata: {}, rawdata: {}, reports: {}, backups: {}, caddydata: {}}

@@ -1,0 +1,84 @@
+"""Train the champion models on all history and produce forecasts for the latest date.
+
+Output per APMC group × target × horizon: P10/P50/P90 (levels), direction + confidence, top drivers
+(from the model actually used), and summaries in all 7 languages.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+
+from app.core.lang import LANGS
+from app.ml.dataset import HORIZONS, TARGETS, base_value, feature_columns, to_level
+from app.ml.direction import LOW_CONFIDENCE, direction
+from app.ml.evaluate import add_seasonal_baseline
+from app.ml.explain import drivers, summary
+from app.ml.models import LGBMQuantile, Persistence, SeasonalNaive
+from app.ml.reliability import apply as apply_reliability
+
+MIN_TRAIN_ROWS = 200
+
+
+@dataclass
+class TrainedSet:
+    models: dict = field(default_factory=dict)      # (target, h) -> model
+    champions: dict = field(default_factory=dict)   # (target, h) -> name
+    features: list = field(default_factory=list)
+    trained_until: pd.Timestamp | None = None
+
+
+def train(df: pd.DataFrame, champions: pd.DataFrame | None = None, lgb_params: dict | None = None,
+          cal_days: int = 120, horizons=HORIZONS, targets=TARGETS) -> TrainedSet:
+    df = add_seasonal_baseline(df, horizons)
+    feats = [c for c in feature_columns(df) if not c.startswith("seasonal_")] + ["group_id"]
+    champ = {(r.target, r.horizon): r.champion for r in champions.itertuples()} if champions is not None else {}
+    ts = TrainedSet(features=feats, trained_until=df["feature_date"].max())
+    for t in targets:
+        for h in horizons:
+            y = df[f"y_{t}_{h}"]
+            if champions is not None and (t, h) not in champ:
+                continue        # no backtest result (e.g. no arrival history yet): no model, no forecast
+            if y.notna().sum() < MIN_TRAIN_ROWS:
+                continue
+            X = df.assign(seasonal_y=df[f"seasonal_{t}_{h}"])
+            name = champ.get((t, h), "lightgbm")
+            m = {"persistence": Persistence(), "seasonal_naive": SeasonalNaive()}.get(name) or \
+                LGBMQuantile(feats, lgb_params, cal_days=cal_days)
+            ts.models[(t, h)] = m.fit(X, y)
+            ts.champions[(t, h)] = m.name
+    return ts
+
+
+def predict_latest(ts: TrainedSet, df: pd.DataFrame, market_names: dict[int, dict],
+                   crop: dict | None = None, reliability: dict | None = None) -> pd.DataFrame:
+    """Forecast from each group's latest feature row. market_names: {group_id: {'en':..,'mr':..,'hi':..}}."""
+    df = add_seasonal_baseline(df, sorted({h for _, h in ts.models}))
+    latest = df.sort_values("feature_date").groupby("group_id").tail(1)
+    rows = []
+    for (t, h), m in ts.models.items():
+        X = latest.assign(seasonal_y=latest[f"seasonal_{t}_{h}"])
+        q = m.predict(X)
+        lv = np.column_stack([to_level(latest, t, q[:, i]) for i in range(3)])
+        contrib = m.contributions(X) if isinstance(m, LGBMQuantile) else None
+        for i, (idx, r) in enumerate(latest.iterrows()):
+            base = float(base_value(latest.loc[[idx]], t).iloc[0])
+            if not np.isfinite(base) or base <= 0 or not np.all(np.isfinite(lv[i])):
+                continue
+            d = direction(base, *lv[i])
+            if reliability:     # confidence = how often such calls came true in the backtest (app.ml.reliability)
+                raw = d["confidence"]
+                d["confidence"] = round(apply_reliability(reliability, t, h, raw), 3)
+                d["raw_confidence"] = raw
+                d["low_confidence"] = d["confidence"] < LOW_CONFIDENCE
+            drv = drivers(contrib.loc[idx]) if contrib is not None else []
+            names = market_names.get(int(r["group_id"]), {"en": str(r["group_id"])})
+            row = {"group_id": int(r["group_id"]), "issue_date": r["feature_date"],
+                   "target_date": r["feature_date"] + pd.Timedelta(days=h), "horizon": h, "target": t,
+                   "model": m.name, "base": base, "p10": lv[i, 0], "p50": lv[i, 1], "p90": lv[i, 2], **d,
+                   "drivers": drv}
+            if t == "price":
+                row["summary"] = {lang: summary(names, h, *lv[i], d, drv, lang, crop) for lang in LANGS}
+            rows.append(row)
+    return pd.DataFrame(rows)

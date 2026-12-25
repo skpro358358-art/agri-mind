@@ -1,0 +1,62 @@
+services:
+  db:
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agrimind}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-agrimind}
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agrimind}"]
+      interval: 10s
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?set in .env}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?set in .env}
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-agrimind}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-agrimind}
+      REDIS_URL: redis://redis:6379/0
+      S3_ENDPOINT: http://minio:9000
+    ports: ["8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+
+  notify:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-agrimind}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-agrimind}
+      TZ: Asia/Kolkata
+    # 06:30 IST: alerts + plan today's briefs; every 5 min: send what's due (briefs land at each user's 07:00).
+    # In production prefer the Prefect deployments in app/notify/cli.py; this loop is the no-extra-services option.
+    command: >
+      sh -c 'while true; do
+        if [ "$$(date +%H:%M)" = "06:30" ]; then python -m app.notify.cli alerts; python -m app.notify.cli plan; fi;
+        python -m app.notify.cli dispatch; sleep 300; done'
+    depends_on:
+      db: {condition: service_healthy}
+
+volumes:
+  pgdata:
+  miniodata:

@@ -1,0 +1,60 @@
+"""Training targets on top of the feature store.
+
+Targets are log ratios, so one global model works for markets of very different size and price level:
+  price   y = log(modal at t+h / modal_last at t)
+  arrival y = log1p(arrivals at t+h) - log1p(7-day mean arrivals at t)
+t+h uses the observed value on that day, or the last value within 3 days before it (closures).
+If neither exists the row has no target and is dropped from training. Nothing is filled in.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from app.features.build import group_daily
+
+HORIZONS = (1, 7, 14, 28)
+TARGETS = ("price", "arrival")
+NON_FEATURES = {"feature_date", "group_id"}
+
+
+def future_values(prices: pd.DataFrame) -> pd.DataFrame:
+    """Daily calendar per group with observed modal and arrivals (bridged ≤3 days) for target lookup."""
+    d = group_daily(prices)
+    out = []
+    for gid, g in d.groupby("group_id"):
+        s = g.set_index("price_date").sort_index()
+        idx = pd.date_range(s.index.min(), s.index.max(), freq="D")
+        s = s.reindex(idx)
+        out.append(pd.DataFrame({"group_id": gid, "date": idx, "modal_f": s["modal"].ffill(limit=3).values,
+                                 "arrival_f": s["arrival_t"].ffill(limit=3).values,
+                                 "main_reported_f": s["main_reported"].values}))
+    return pd.concat(out, ignore_index=True)
+
+
+def add_targets(features: pd.DataFrame, prices: pd.DataFrame, horizons=HORIZONS) -> pd.DataFrame:
+    fv = future_values(prices).set_index(["group_id", "date"])
+    f = features.copy()
+    for h in horizons:
+        key = pd.MultiIndex.from_arrays([f["group_id"], f["feature_date"] + pd.Timedelta(days=h)])
+        fut = fv.reindex(key)
+        f[f"y_price_{h}"] = np.log(fut["modal_f"].values / f["modal_last"].values)
+        arr_base = f["arrival_sum_7"] / 7
+        f[f"y_arrival_{h}"] = np.log1p(fut["arrival_f"].values) - np.log1p(arr_base.values)
+        f[f"actual_price_{h}"] = fut["modal_f"].values
+        f[f"actual_arrival_{h}"] = fut["arrival_f"].values
+    return f
+
+
+def feature_columns(df: pd.DataFrame) -> list[str]:
+    return [c for c in df.columns if c not in NON_FEATURES and not c.startswith(("y_", "actual_"))]
+
+
+def base_value(df: pd.DataFrame, target: str) -> pd.Series:
+    """The level the log-ratio target is relative to."""
+    return df["modal_last"] if target == "price" else df["arrival_sum_7"] / 7
+
+
+def to_level(df: pd.DataFrame, target: str, y_log: np.ndarray) -> np.ndarray:
+    b = base_value(df, target).values
+    return b * np.exp(y_log) if target == "price" else np.expm1(np.log1p(b) + y_log)

@@ -1,0 +1,187 @@
+source,raw_name,market,state_code,district,market_type,parent_market
+msamb,लासलगाव,Lasalgaon,MH,Nashik,APMC,
+msamb,लासलगाव - निफाड,Niphad,MH,Nashik,SUB_YARD,Lasalgaon
+msamb,लासलगाव - विंचूर,Vinchur,MH,Nashik,SUB_YARD,Lasalgaon
+msamb,पिंपळगाव बसवंत,Pimpalgaon Baswant,MH,Nashik,APMC,
+msamb,पिंपळगाव(ब) - सायखेडा,Saykheda,MH,Nashik,SUB_YARD,Pimpalgaon Baswant
+msamb,सटाणा,Satana,MH,Nashik,APMC,
+msamb,पुणे,Pune,MH,Pune,APMC,
+msamb,पुणे-मोशी,Pune-Moshi,MH,Pune,SUB_YARD,Pune
+msamb,पुणे-मांजरी,Pune-Manjri,MH,Pune,SUB_YARD,Pune
+msamb,पुणे- खडकी,Pune-Khadki,MH,Pune,SUB_YARD,Pune
+msamb,पुणे -पिंपरी,Pune-Pimpri,MH,Pune,SUB_YARD,Pune
+msamb,सोलापूर,Solapur,MH,Solapur,APMC,
+msamb,उमराणे,Umrane,MH,Nashik,APMC,
+msamb,येवला,Yeola,MH,Nashik,APMC,
+msamb,येवला -आंदरसूल,Andarsul,MH,Nashik,SUB_YARD,Yeola
+msamb,चांदवड,Chandwad,MH,Nashik,APMC,
+msamb,मनमाड,Manmad,MH,Nashik,APMC,
+msamb,नांदगाव,Nandgaon,MH,Nashik,APMC,
+msamb,कळवण,Kalwan,MH,Nashik,APMC,
+msamb,देवळा,Devla,MH,Nashik,APMC,
+msamb,नामपूर,Nampur,MH,Nashik,APMC,
+msamb,नामपूर- करंजाड,Nampur-Karanjad,MH,Nashik,SUB_YARD,Nampur
+msamb,मालेगाव-मुंगसे,Malegaon-Mungse,MH,Nashik,SUB_YARD,Malegaon
+msamb,सिन्नर,Sinnar,MH,Nashik,APMC,
+msamb,सिन्नर - दोडी बुद्रुक,Sinnar-Dodi Budruk,MH,Nashik,SUB_YARD,Sinnar
+msamb,सिन्नर- नांदूर शिंगोटे,Sinnar-Nandur Shingote,MH,Nashik,SUB_YARD,Sinnar
+msamb,दिंडोरी-वणी,Dindori-Vani,MH,Nashik,SUB_YARD,Dindori
+msamb,नाशिक,Nashik,MH,Nashik,APMC,
+msamb,अहिल्यानगर,Ahilyanagar,MH,Ahilyanagar,APMC,
+msamb,राहूरी,Rahuri,MH,Ahilyanagar,APMC,
+msamb,राहूरी -वांबोरी,Rahuri-Vambori,MH,Ahilyanagar,SUB_YARD,Rahuri
+msamb,राहता,Rahata,MH,Ahilyanagar,APMC,
+msamb,संगमनेर,Sangamner,MH,Ahilyanagar,APMC,
+msamb,पारनेर,Parner,MH,Ahilyanagar,APMC,
+msamb,कोपरगाव,Kopargaon,MH,Ahilyanagar,APMC,
+msamb,नेवासा,Nevasa,MH,Ahilyanagar,APMC,
+msamb,नेवासा -घोडेगाव,Ghodegaon,MH,Ahilyanagar,APMC,
+msamb,शेवगाव,Shevgaon,MH,Ahilyanagar,APMC,
+msamb,जामखेड,Jamkhed,MH,Ahilyanagar,APMC,
+msamb,पाथर्डी,Pathardi,MH,Ahilyanagar,APMC,
+msamb,अकोले,Akole,MH,Ahilyanagar,APMC,
+msamb,कर्जत (अहमहदनगर),Karjat,MH,Ahilyanagar,APMC,
+msamb,कर्जत- (मिरजगाव),Karjat-Mirajgaon,MH,Ahilyanagar,SUB_YARD,Karjat
+msamb,श्रीगोंदा- चिंभळे,Shrigonda-Chimbhale,MH,Ahilyanagar,SUB_YARD,Shrigonda
+msamb,जुन्नर,Junnar,MH,Pune,APMC,
+msamb,जुन्नर -ओतूर,Junnar-Otur,MH,Pune,SUB_YARD,Junnar
+msamb,जुन्नर -आळेफाटा,Junnar-Alephata,MH,Pune,SUB_YARD,Junnar
+msamb,जुन्नर - नारायणगाव,Junnar-Narayangaon,MH,Pune,SUB_YARD,Junnar
+msamb,मंचर,Manchar,MH,Pune,APMC,
+msamb,मंचर- लोणी,Manchar-Loni,MH,Pune,SUB_YARD,Manchar
+msamb,खेड-चाकण,Khed-Chakan,MH,Pune,SUB_YARD,Khed
+msamb,खेड,Khed,MH,Pune,APMC,
+msamb,शिरुर-कांदा मार्केट,Shirur,MH,Pune,APMC,
+msamb,दौंड-केडगाव,Daund-Kedgaon,MH,Pune,SUB_YARD,Daund
+msamb,बारामती-जळोची,Baramati-Jalochi,MH,Pune,SUB_YARD,Baramati
+msamb,सातारा,Satara,MH,Satara,APMC,
+msamb,लोणंद,Lonand,MH,Satara,APMC,
+msamb,कराड,Karad,MH,Satara,APMC,
+msamb,फलटण,Phaltan,MH,Satara,APMC,
+msamb,वाई,Wai,MH,Satara,APMC,
+msamb,वडूज,Vaduj,MH,Satara,APMC,
+msamb,कोल्हापूर,Kolhapur,MH,Kolhapur,APMC,
+msamb,वडगाव पेठ,Vadgaon Peth,MH,Kolhapur,APMC,
+msamb,सांगली -फळे भाजीपाला,Sangli,MH,Sangli,APMC,
+msamb,विटा,Vita,MH,Sangli,APMC,
+msamb,मंगळवेढा,Mangalvedha,MH,Solapur,APMC,
+msamb,अकलुज,Akluj,MH,Solapur,APMC,
+msamb,कुर्डवाडी-मोडनिंब,Kurduwadi-Modnimb,MH,Solapur,SUB_YARD,Kurduwadi
+msamb,धाराशिव,Dharashiv,MH,Dharashiv,APMC,
+msamb,परांडा,Paranda,MH,Dharashiv,APMC,
+msamb,कडा,Kada,MH,Beed,APMC,
+msamb,छत्रपती संभाजीनगर,Chhatrapati Sambhajinagar,MH,Chattrapati Sambhajinagar,APMC,
+msamb,लासूर स्टेशन,Lasur Station,MH,Chattrapati Sambhajinagar,APMC,
+msamb,वैजापूर,Vaijapur,MH,Chattrapati Sambhajinagar,APMC,
+msamb,गंगापूर,Gangapur,MH,Chattrapati Sambhajinagar,APMC,
+msamb,पैठण,Paithan,MH,Chattrapati Sambhajinagar,APMC,
+msamb,जळगाव,Jalgaon,MH,Jalgaon,APMC,
+msamb,भुसावळ,Bhusawal,MH,Jalgaon,APMC,
+msamb,यावल,Yawal,MH,Jalgaon,APMC,
+msamb,चाळीसगाव-नागदरोड,Chalisgaon-Nagad Road,MH,Jalgaon,SUB_YARD,Chalisgaon
+msamb,धुळे,Dhule,MH,Dhule,APMC,
+msamb,शिरपूर,Shirpur,MH,Dhule,APMC,
+msamb,नवापूर,Navapur,MH,Nandurbar,APMC,
+msamb,मलकापूर,Malkapur,MH,Buldhana,APMC,
+msamb,अकोला,Akola,MH,Akola,APMC,
+msamb,अमरावती- फळ आणि भाजीपाला,Amravati,MH,Amarawati,APMC,
+msamb,नागपूर,Nagpur,MH,Nagpur,APMC,
+msamb,कामठी,Kamthi,MH,Nagpur,APMC,
+msamb,हिंगणा,Hingna,MH,Nagpur,APMC,
+msamb,रामटेक,Ramtek,MH,Nagpur,APMC,
+msamb,चंद्रपूर - गंजवड,Chandrapur-Ganjwad,MH,Chandrapur,SUB_YARD,Chandrapur
+msamb,मुंबई - कांदा बटाटा मार्केट,Mumbai (Vashi),MH,Thane,TERMINAL,
+msamb,कल्याण,Kalyan,MH,Thane,APMC,
+datagovin,Chandvad,Chandwad,MH,Nashik,APMC,
+datagovin,Kalvan,Kalwan,MH,Nashik,APMC,
+datagovin,Pimpalgaon,Pimpalgaon Baswant,MH,Nashik,APMC,
+datagovin,Lasalgaon(Niphad),Niphad,MH,Nashik,SUB_YARD,Lasalgaon
+datagovin,Lasalgaon(Vinchur),Vinchur,MH,Nashik,SUB_YARD,Lasalgaon
+datagovin,Pimpalgaon Baswant(Saykheda),Saykheda,MH,Nashik,SUB_YARD,Pimpalgaon Baswant
+datagovin,Sinner,Sinnar,MH,Nashik,APMC,
+datagovin,Suragana,Surgana,MH,Nashik,APMC,
+datagovin,Agriculture Produce Market Comitee Chandwad,Chandwad,MH,Nashik,APMC,
+datagovin,Nashik(Devlali),Nashik-Devlali,MH,Nashik,SUB_YARD,Nashik
+datagovin,Shree Rameshwar Krushi Market,Shree Rameshwar Krushi Market (Deola),MH,Nashik,PRIVATE,
+datagovin,"Shri Rameshwar Krushi Market, M.Nagar, Tal Deola, Dist Nashik",Shree Rameshwar Krushi Market (Deola),MH,Nashik,PRIVATE,
+datagovin,Malharshree Farmers Producer Co Ltd,Malharshree Khajgi Krushi Utpann Bajar (Chandanpuri),MH,Nashik,PRIVATE,
+datagovin,"Malharshree Khajgi Krushi Utpann Bajar, Chandanpuri, Tal Malegaon, Nashik",Malharshree Khajgi Krushi Utpann Bajar (Chandanpuri),MH,Nashik,PRIVATE,
+datagovin,Ahmednagar,Ahilyanagar,MH,Ahilyanagar,APMC,
+datagovin,Newasa(Ghodegaon),Ghodegaon,MH,Ahilyanagar,APMC,
+datagovin,Newasa,Nevasa,MH,Ahilyanagar,APMC,
+datagovin,Shree Sairaj Krushi Market,Shree Sairaj Krushi Market,MH,Ahilyanagar,PRIVATE,
+datagovin,"Shree Sairaj Krushi Market, Dist Ahilyanagar",Shree Sairaj Krushi Market,MH,Ahilyanagar,PRIVATE,
+datagovin,Om Chaitanya Multistate Agro Purpose CoOp Society,Om Chaitanya Multistate Agro Purpose Co-op Society,MH,Ahilyanagar,PRIVATE,
+datagovin,"Omchatinya Multi State Agro Purpose Co-Op Society, Dist Ahilyanagar",Om Chaitanya Multistate Agro Purpose Co-op Society,MH,Ahilyanagar,PRIVATE,
+datagovin,Dound,Daund,MH,Pune,APMC,
+datagovin,Indapur,Indapur,MH,Pune,APMC,
+datagovin,Pune(Khadiki),Pune-Khadki,MH,Pune,SUB_YARD,Pune
+datagovin,Koregaon,Koregaon,MH,Satara,APMC,
+datagovin,Patan,Patan,MH,Satara,APMC,
+datagovin,Sangola,Sangola,MH,Solapur,APMC,
+datagovin,Kurdwadi(Modnimb),Kurduwadi-Modnimb,MH,Solapur,SUB_YARD,Kurduwadi
+datagovin,Mangal Wedha,Mangalvedha,MH,Solapur,APMC,
+datagovin,"Laxmi-Sopan Agriculture Produce Marketing Co Ltd, Barshi, Dist Solapur",Laxmi-Sopan Agriculture Produce Marketing Co (Barshi),MH,Solapur,PRIVATE,
+datagovin,Laxmi Sopan Agriculture Produce Marketing Co Ltd,Laxmi-Sopan Agriculture Produce Marketing Co (Barshi),MH,Solapur,PRIVATE,
+datagovin,SHRI.SIDDHESHWAR APMC,Solapur,MH,Solapur,APMC,
+datagovin,Pratap Nana Mahale Khajgi Bajar Samiti,Pratap Nana Mahale Khajgi Krushi Uttpana Bazar Samiti,MH,Dhule,PRIVATE,
+datagovin,Pratap Nana Mahale Khajgi Krushi Uttpana Bazar Samati-Dhule,Pratap Nana Mahale Khajgi Krushi Uttpana Bazar Samiti,MH,Dhule,PRIVATE,
+datagovin,"Janata Agri Market (DLS Agro Infrastructure Pvt Lt",Janata Agri Market (DLS Agro Infrastructure),MH,Dhule,PRIVATE,
+datagovin,"Janata Agri Market (DLS Agro Infrastructure Pvt Ltd), Dist Dhule",Janata Agri Market (DLS Agro Infrastructure),MH,Dhule,PRIVATE,
+datagovin,Vai,Wai,MH,Satara,APMC,
+datagovin,Islampur,Islampur,MH,Sangli,APMC,
+datagovin,Amalner,Amalner,MH,Jalgaon,APMC,
+datagovin,Mumbai,Mumbai (Vashi),MH,Thane,TERMINAL,
+datagovin,Bangalore,Bengaluru,KA,Bengaluru,APMC,
+datagovin,Hubli (Amaragol),Hubballi,KA,Dharwad,APMC,
+datagovin,Bijapur,Vijayapura,KA,Vijayapura,APMC,
+datagovin,Indore(F&V),Indore (F&V),MP,Indore,SUB_YARD,Indore
+datagovin,Mandsaur(F&V),Mandsaur (F&V),MP,Mandsaur,SUB_YARD,Mandsaur
+datagovin,Neemuch(F&V),Neemuch (F&V),MP,Neemuch,SUB_YARD,Neemuch
+datagovin,Shajapur(F&V),Shajapur (F&V),MP,Shajapur,SUB_YARD,Shajapur
+datagovin,Ujjain(F&V),Ujjain (F&V),MP,Ujjain,SUB_YARD,Ujjain
+datagovin,Shujalpur,Shujalpur,MP,Shajapur,APMC,
+datagovin,Alwar (F&V),Alwar (F&V),RJ,Alwar,SUB_YARD,Alwar
+datagovin,Alwar FV,Alwar (F&V),RJ,Alwar,SUB_YARD,Alwar
+datagovin,Jodhpur (F&V),Jodhpur,RJ,Jodhpur,APMC,
+datagovin,Mahuva(Station Road),Mahuva,GJ,Bhavnagar,APMC,
+datagovin,Mahboob Manison,Malakpet,TG,Hyderabad,APMC,
+datagovin,Bara Bazar (Posta Bazar),Kolkata,WB,Kolkata,TERMINAL,
+datagovin,Patna (Musallahpur),Patna,BR,Patna,APMC,
+datagovin,Akodiya,Akodia,MP,Shajapur,APMC,
+datagovin,Akodia,Akodia,MP,Shajapur,APMC,
+datagovin,Sitmau,Sitamau,MP,Mandsaur,APMC,
+datagovin,Sitamau APMC,Sitamau,MP,Mandsaur,APMC,
+datagovin,Erragadda(Rythu Bazar),Erragadda (Rythu Bazar),TG,Hyderabad,APMC,
+datagovin,Rythu Bazar Erragadda,Erragadda (Rythu Bazar),TG,Hyderabad,APMC,
+datagovin,"Erragadda,Rbz",Erragadda (Rythu Bazar),TG,Hyderabad,APMC,
+datagovin,"Falaknama,Rbz",Falaknuma (Rythu Bazar),TG,Hyderabad,APMC,
+datagovin,Rythu Bazar Falaknuma,Falaknuma (Rythu Bazar),TG,Hyderabad,APMC,
+datagovin,"Sangli(Phale, Bhajipura Market)","Sangli (Phale, Bhajipala Market)",MH,Sangli,SUB_YARD,Sangli
+datagovin,"Sangli(Phale, Bhajipala Market) APMC","Sangli (Phale, Bhajipala Market)",MH,Sangli,SUB_YARD,Sangli
+datagovin,Agriculture Produce Market Committee Hingna,Hingna,MH,Nagpur,APMC,
+datagovin,Hingna,Hingna,MH,Nagpur,APMC,
+datagovin,Shamgarh(F&V),Shamgarh (F&V),MP,Mandsaur,SUB_YARD,Shamgarh
+datagovin,Sitamau(F&V),Sitamau (F&V),MP,Mandsaur,SUB_YARD,Sitamau
+datagovin,Akodiya(F&V),Akodia (F&V),MP,Shajapur,SUB_YARD,Akodia
+datagovin,Kalapipal(F&V),Kalapipal (F&V),MP,Shajapur,SUB_YARD,Kalapipal
+datagovin,Shujalpur(F&V),Shujalpur (F&V),MP,Shajapur,SUB_YARD,Shujalpur
+datagovin,Mahidpur(F&V),Mahidpur (F&V),MP,Ujjain,SUB_YARD,Mahidpur
+datagovin,Nagda(F&V),Nagda (F&V),MP,Ujjain,SUB_YARD,Nagda
+datagovin,Mhow(F&V),Mhow (F&V),MP,Indore,SUB_YARD,Mhow
+datagovin,Mhow (Ambedkar Nagar) (F&V),Mhow (F&V),MP,Indore,SUB_YARD,Mhow
+datagovin,Sanwer(F&V),Sanwer (F&V),MP,Indore,SUB_YARD,Sanwer
+datagovin,Gautampura(F&V),Gautampura (F&V),MP,Indore,SUB_YARD,Gautampura
+msamb,श्रीरामपूर,Shrirampur,MH,Ahilyanagar,APMC,
+msamb,दिंडोरी,Dindori,MH,Nashik,APMC,
+msamb,घोटी,Ghoti,MH,Nashik,APMC,
+msamb,सिन्नर - नायगाव,Sinnar-Naygaon,MH,Nashik,SUB_YARD,Sinnar
+msamb,सिन्नर - पांढूरली,Sinnar-Pandhurli,MH,Nashik,SUB_YARD,Sinnar
+msamb,इस्लामपूर,Islampur,MH,Sangli,APMC,
+msamb,पलूस,Palus,MH,Sangli,APMC,
+msamb,कळमेश्वर,Kalmeshwar,MH,Nagpur,APMC,
+msamb,पंढरपूर,Pandharpur,MH,Solapur,APMC,
+msamb,पाटन,Patan,MH,Satara,APMC,
+msamb,पनवेल,Panvel,MH,Raigad,APMC,
+msamb,रत्नागिरी,Ratnagiri,MH,Ratnagiri,APMC,
+msamb,मुंबई,Mumbai (Vashi F&V),MH,Thane,SUB_YARD,Mumbai (Vashi)

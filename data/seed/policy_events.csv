@@ -1,0 +1,13 @@
+event_type,country_iso3,effective_from,effective_to,value,unit,description,source_url,reviewed
+EXPORT_BAN,IND,2019-09-29,2020-03-14,,,"Onion export prohibition (2019 shortage). Dates from memory - VERIFY against DGFT notifications before training",,false
+EXPORT_BAN,IND,2020-09-14,2020-12-31,,,"Onion export prohibition (2020). Dates from memory - VERIFY against DGFT notifications before training",,false
+EXPORT_DUTY,IND,2023-08-19,2023-12-31,40,PERCENT,"40% export duty on onion up to 31 Dec 2023",https://www.deccanherald.com/business/economy/govt-lifts-ban-on-onion-exports-imposes-minimum-export-price-of-usd-550tonne-3007636,true
+MEP,IND,2023-10-29,2023-12-31,800,USD_PER_TONNE,"Minimum export price USD 800/t FOB",https://telanganatoday.com/india-prohibits-onion-exports-till-march-2024,true
+EXPORT_BAN,IND,2023-12-08,2024-05-03,,,"Export prohibition; first to 31 Mar 2024, then extended till further orders; lifted 4 May 2024",https://pib.gov.in/PressReleasePage.aspx?PRID=2114060,true
+EXPORT_DUTY,IND,2024-05-04,2024-09-12,40,PERCENT,"40% export duty re-imposed when ban lifted",https://www.outlookindia.com/national/centre-imposes-40-duty-on-export-of-onions-from-today,true
+MEP,IND,2024-05-04,2024-09-12,550,USD_PER_TONNE,"Ban lifted subject to MEP USD 550/t (DGFT); MEP removed 13 Sep 2024",https://www.newsonair.gov.in/centre-lifts-ban-on-onion-exports,true
+EXPORT_DUTY,IND,2024-09-13,2025-03-31,20,PERCENT,"Duty halved to 20%; MEP scrapped",https://pib.gov.in/PressReleasePage.aspx?PRID=2114060,true
+EXPORT_DUTY,IND,2025-04-01,,0,PERCENT,"20% duty withdrawn (Notification 19/2025-Customs dated 22 Mar 2025)",https://www.taxscan.in/centre-lifts-export-duty-on-onions-effective-april-1-2025/501151,true
+BUFFER_PROCUREMENT,IND,2026-05-15,,200000,TONNES,"PSF rabi onion procurement via NAFED/NCCF; target 2 LMT for 2026-27",https://ddnews.gov.in/en/centre-begins-targeted-release-of-onion-buffer-stocks-to-check-seasonal-price-rise/,true
+OTHER,IND,2026-07-04,,2125,INR_PER_QTL,"PSF onion procurement price raised 13% to Rs 2125/qtl (from Rs 1875)",https://newsonair.gov.in/govt-raises-onion-procurement-price-by-13-to-rs-2125-per-quintal/,true
+BUFFER_RELEASE,IND,2026-08-26,,121000,TONNES,"Calibrated release from buffer (about 1.21 LMT procured) ahead of festive season",https://newsonair.gov.in/centre-begins-targeted-release-of-onions-from-buffer-stocks-to-ensure-adequate-availability-check-seasonal-price-rise/,true

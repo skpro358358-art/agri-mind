@@ -1,0 +1,421 @@
+{
+ "body": {
+  "commodity": "onion",
+  "quantity_qtl": 25,
+  "storage_loss_pct_per_week": 1.5,
+  "lang": "mr",
+  "options": [
+   {
+    "market_id": 1,
+    "transport_rs_per_qtl": 0
+   },
+   {
+    "market_id": 4,
+    "transport_rs_per_qtl": 60
+   },
+   {
+    "market_id": 6,
+    "transport_rs_per_qtl": 125
+   },
+   {
+    "market_id": 79,
+    "transport_rs_per_qtl": 30
+   }
+  ]
+ },
+ "transport": {
+  "1": 0,
+  "4": 60,
+  "6": 125,
+  "79": 30
+ },
+ "server": {
+  "best": {
+   "market_id": 1,
+   "market": "लासलगाव",
+   "horizon_days": 14,
+   "p10": 1586,
+   "p50": 2083,
+   "p90": 2281,
+   "confidence": 0.717,
+   "low_confidence": false,
+   "basis": "forecast",
+   "total_rs_p50": 52075
+  },
+  "best_today": {
+   "market_id": 1,
+   "market": "लासलगाव",
+   "horizon_days": 0,
+   "price_date": "2026-12-23",
+   "p10": 1700,
+   "p50": 1700,
+   "p90": 1700,
+   "confidence": null,
+   "basis": "latest_report",
+   "total_rs_p50": 42500
+  },
+  "extra_vs_selling_today_rs": 9575,
+  "options": [
+   {
+    "market_id": 1,
+    "market": "लासलगाव",
+    "horizon_days": 14,
+    "p10": 1586,
+    "p50": 2083,
+    "p90": 2281,
+    "confidence": 0.717,
+    "low_confidence": false,
+    "basis": "forecast",
+    "total_rs_p50": 52075
+   },
+   {
+    "market_id": 4,
+    "market": "पिंपळगाव बसवंत",
+    "horizon_days": 14,
+    "p10": 1462,
+    "p50": 1934,
+    "p90": 2116,
+    "confidence": 0.729,
+    "low_confidence": false,
+    "basis": "forecast",
+    "total_rs_p50": 48350
+   },
+   {
+    "market_id": 1,
+    "market": "लासलगाव",
+    "horizon_days": 0,
+    "price_date": "2026-12-23",
+    "p10": 1700,
+    "p50": 1700,
+    "p90": 1700,
+    "confidence": null,
+    "basis": "latest_report",
+    "total_rs_p50": 42500
+   },
+   {
+    "market_id": 1,
+    "market": "लासलगाव",
+    "horizon_days": 1,
+    "p10": 1564,
+    "p50": 1696,
+    "p90": 1902,
+    "confidence": 0.567,
+    "low_confidence": false,
+    "basis": "forecast",
+    "total_rs_p50": 42400
+   },
+   {
+    "market_id": 1,
+    "market": "लासलगाव",
+    "horizon_days": 7,
+    "p10": 1316,
+    "p50": 1674,
+    "p90": 2151,
+    "confidence": 0.217,
+    "low_confidence": true,
+    "basis": "forecast",
+    "total_rs_p50": 41850
+   },
+   {
+    "market_id": 1,
+    "market": "लासलगाव",
+    "horizon_days": 28,
+    "p10": 1214,
+    "p50": 1652,
+    "p90": 2192,
+    "confidence": 0.458,
+    "low_confidence": true,
+    "basis": "forecast",
+    "total_rs_p50": 41300
+   },
+   {
+    "market_id": 6,
+    "market": "सटाणा",
+    "horizon_days": 14,
+    "p10": 1218,
+    "p50": 1643,
+    "p90": 1896,
+    "confidence": 0.717,
+    "low_confidence": false,
+    "basis": "forecast",
+    "total_rs_p50": 41075
+   },
+   {
+    "market_id": 4,
+    "market": "पिंपळगाव बसवंत",
+    "horizon_days": 28,
+    "p10": 1013,
+    "p50": 1513,
+    "p90": 2098,
+    "confidence": 0.505,
+    "low_confidence": false,
+    "basis": "forecast",
+    "total_rs_p50": 37825
+   },
+   {
+    "market_id": 4,
+    "market": "पिंपळगाव बसवंत",
+    "horizon_days": 0,
+    "price_date": "2026-12-24",
+    "p10": 1490,
+    "p50": 1490,
+    "p90": 1490,
+    "confidence": null,
+    "basis": "latest_report",
+    "total_rs_p50": 37250
+   },
+   {
+    "market_id": 4,
+    "market": "पिंपळगाव बसवंत",
+    "horizon_days": 1,
+    "p10": 1360,
+    "p50": 1488,
+    "p90": 1641,
+    "confidence": 0.567,
+    "low_confidence": false,
+    "basis": "forecast",
+    "total_rs_p50": 37200
+   },
+   {
+    "market_id": 79,
+    "market": "नेवासा",
+    "horizon_days": 0,
+    "price_date": "2026-12-22",
+    "p10": 1470,
+    "p50": 1470,
+    "p90": 1470,
+    "confidence": null,
+    "basis": "latest_report",
+    "total_rs_p50": 36750
+   },
+   {
+    "market_id": 4,
+    "market": "पिंपळगाव बसवंत",
+    "horizon_days": 7,
+    "p10": 1140,
+    "p50": 1467,
+    "p90": 1902,
+    "confidence": 0.217,
+    "low_confidence": true,
+    "basis": "forecast",
+    "total_rs_p50": 36675
+   },
+   {
+    "market_id": 6,
+    "market": "सटाणा",
+    "horizon_days": 28,
+    "p10": 856,
+    "p50": 1355,
+    "p90": 1894,
+    "confidence": 0.533,
+    "low_confidence": false,
+    "basis": "forecast",
+    "total_rs_p50": 33875
+   },
+   {
+    "market_id": 6,
+    "market": "सटाणा",
+    "horizon_days": 0,
+    "price_date": "2026-12-24",
+    "p10": 1316,
+    "p50": 1316,
+    "p90": 1316,
+    "confidence": null,
+    "basis": "latest_report",
+    "total_rs_p50": 32900
+   },
+   {
+    "market_id": 6,
+    "market": "सटाणा",
+    "horizon_days": 1,
+    "p10": 1227,
+    "p50": 1316,
+    "p90": 1427,
+    "confidence": 0.646,
+    "low_confidence": false,
+    "basis": "forecast",
+    "total_rs_p50": 32900
+   },
+   {
+    "market_id": 6,
+    "market": "सटाणा",
+    "horizon_days": 7,
+    "p10": 990,
+    "p50": 1294,
+    "p90": 1698,
+    "confidence": 0.217,
+    "low_confidence": true,
+    "basis": "forecast",
+    "total_rs_p50": 32350
+   }
+  ],
+  "assumptions": {
+   "quantity_qtl": 25.0,
+   "storage_loss_pct_per_week": 1.5,
+   "max_hold_days": 28
+  },
+  "is_synthetic": false,
+  "note": "फक्त निर्णयासाठी मदत. दर अंदाजे आहेत; विक्रीपूर्वी आपल्या अडत्याकडून खात्री करा."
+ },
+ "bases": [
+  {
+   "market_id": 1,
+   "rows": [
+    {
+     "horizon_days": 14,
+     "price_date": null,
+     "p10": 1635,
+     "p50": 2147,
+     "p90": 2352,
+     "confidence": 0.717
+    },
+    {
+     "horizon_days": 28,
+     "price_date": null,
+     "p10": 1291,
+     "p50": 1757,
+     "p90": 2332,
+     "confidence": 0.458
+    },
+    {
+     "horizon_days": 0,
+     "price_date": "2026-12-23",
+     "p10": 1700,
+     "p50": 1700,
+     "p90": 1700,
+     "confidence": null
+    },
+    {
+     "horizon_days": 1,
+     "price_date": null,
+     "p10": 1567,
+     "p50": 1700,
+     "p90": 1906,
+     "confidence": 0.567
+    },
+    {
+     "horizon_days": 7,
+     "price_date": null,
+     "p10": 1336,
+     "p50": 1700,
+     "p90": 2184,
+     "confidence": 0.217
+    }
+   ],
+   "is_synthetic": false
+  },
+  {
+   "market_id": 4,
+   "rows": [
+    {
+     "horizon_days": 14,
+     "price_date": null,
+     "p10": 1569,
+     "p50": 2056,
+     "p90": 2243,
+     "confidence": 0.729
+    },
+    {
+     "horizon_days": 28,
+     "price_date": null,
+     "p10": 1141,
+     "p50": 1673,
+     "p90": 2296,
+     "confidence": 0.505
+    },
+    {
+     "horizon_days": 1,
+     "price_date": null,
+     "p10": 1423,
+     "p50": 1551,
+     "p90": 1705,
+     "confidence": 0.567
+    },
+    {
+     "horizon_days": 0,
+     "price_date": "2026-12-24",
+     "p10": 1550,
+     "p50": 1550,
+     "p90": 1550,
+     "confidence": null
+    },
+    {
+     "horizon_days": 7,
+     "price_date": null,
+     "p10": 1218,
+     "p50": 1550,
+     "p90": 1991,
+     "confidence": 0.217
+    }
+   ],
+   "is_synthetic": false
+  },
+  {
+   "market_id": 6,
+   "rows": [
+    {
+     "horizon_days": 14,
+     "price_date": null,
+     "p10": 1385,
+     "p50": 1823,
+     "p90": 2083,
+     "confidence": 0.717
+    },
+    {
+     "horizon_days": 28,
+     "price_date": null,
+     "p10": 1044,
+     "p50": 1574,
+     "p90": 2148,
+     "confidence": 0.533
+    },
+    {
+     "horizon_days": 1,
+     "price_date": null,
+     "p10": 1355,
+     "p50": 1445,
+     "p90": 1556,
+     "confidence": 0.646
+    },
+    {
+     "horizon_days": 0,
+     "price_date": "2026-12-24",
+     "p10": 1441,
+     "p50": 1441,
+     "p90": 1441,
+     "confidence": null
+    },
+    {
+     "horizon_days": 7,
+     "price_date": null,
+     "p10": 1132,
+     "p50": 1441,
+     "p90": 1851,
+     "confidence": 0.217
+    }
+   ],
+   "is_synthetic": false
+  },
+  {
+   "market_id": 79,
+   "rows": [
+    {
+     "horizon_days": 0,
+     "price_date": "2026-12-22",
+     "p10": 1500,
+     "p50": 1500,
+     "p90": 1500,
+     "confidence": null
+    }
+   ],
+   "is_synthetic": false
+  }
+ ],
+ "names": {
+  "1": "लासलगाव",
+  "4": "पिंपळगाव बसवंत",
+  "6": "सटाणा",
+  "79": "नेवासा"
+ },
+ "note": "फक्त निर्णयासाठी मदत. दर अंदाजे आहेत; विक्रीपूर्वी आपल्या अडत्याकडून खात्री करा."
+}

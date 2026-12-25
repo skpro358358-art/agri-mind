@@ -1,0 +1,71 @@
+state_code,district,market,market_type,parent_market,priority_tier,role,notes
+MH,Nashik,Lasalgaon,APMC,,1,producing,Asia's largest onion market; national price benchmark
+MH,Nashik,Vinchur,SUB_YARD,Lasalgaon,1,producing,Lasalgaon sub-yard
+MH,Nashik,Niphad,SUB_YARD,Lasalgaon,1,producing,Lasalgaon sub-yard
+MH,Nashik,Pimpalgaon Baswant,APMC,,1,producing,Major red and summer onion market
+MH,Nashik,Saykheda,SUB_YARD,Pimpalgaon Baswant,1,producing,Pimpalgaon sub-yard
+MH,Nashik,Satana,APMC,,1,producing,Baglan taluka; early summer onion
+MH,Pune,Pune,APMC,,1,consuming+producing,Gultekdi market yard
+MH,Pune,Pune-Moshi,SUB_YARD,Pune,1,consuming,Pune sub-yard
+MH,Pune,Pune-Manjri,SUB_YARD,Pune,1,consuming,Pune sub-yard
+MH,Solapur,Solapur,APMC,,1,producing,Very high kharif arrivals
+MH,Nashik,Umrane,APMC,,2,producing,
+MH,Nashik,Yeola,APMC,,2,producing,
+MH,Nashik,Andarsul,SUB_YARD,Yeola,2,producing,
+MH,Nashik,Chandwad,APMC,,2,producing,
+MH,Nashik,Manmad,APMC,,2,producing,
+MH,Nashik,Nandgaon,APMC,,2,producing,
+MH,Nashik,Kalwan,APMC,,2,producing,
+MH,Nashik,Devla,APMC,,2,producing,
+MH,Nashik,Nampur,APMC,,2,producing,
+MH,Nashik,Malegaon,APMC,,2,producing,
+MH,Nashik,Sinnar,APMC,,2,producing,
+MH,Nashik,Dindori,APMC,,2,producing,
+MH,Nashik,Nashik,APMC,,2,producing,
+MH,Ahilyanagar,Ahilyanagar,APMC,,2,producing,Formerly Ahmednagar
+MH,Ahilyanagar,Rahuri,APMC,,2,producing,
+MH,Ahilyanagar,Rahata,APMC,,2,producing,
+MH,Ahilyanagar,Sangamner,APMC,,2,producing,
+MH,Ahilyanagar,Parner,APMC,,2,producing,
+MH,Ahilyanagar,Shrirampur,APMC,,2,producing,
+MH,Ahilyanagar,Kopargaon,APMC,,2,producing,
+MH,Ahilyanagar,Ghodegaon,APMC,,2,producing,
+MH,Ahilyanagar,Shevgaon,APMC,,2,producing,
+MH,Pune,Junnar-Otur,APMC,,2,producing,
+MH,Pune,Manchar,APMC,,2,producing,
+MH,Pune,Khed-Chakan,APMC,,2,producing,
+MH,Satara,Lonand,APMC,,2,producing,
+MH,Satara,Satara,APMC,,2,producing,
+MH,Dhule,Pimpalner,APMC,,2,producing,
+MH,Dhule,Dhule,APMC,,2,producing,
+MH,Jalgaon,Jalgaon,APMC,,2,producing,
+MH,Chattrapati Sambhajinagar,Vaijapur,APMC,,2,producing,
+MH,Chattrapati Sambhajinagar,Chhatrapati Sambhajinagar,APMC,,2,producing,Formerly Aurangabad
+MH,Beed,Beed,APMC,,2,producing,
+MH,Kolhapur,Kolhapur,APMC,,2,consuming,
+MH,Sangli,Sangli,APMC,,2,consuming,
+MH,Thane,Mumbai (Vashi),TERMINAL,,2,consuming,Navi Mumbai APMC
+MH,Nagpur,Nagpur,APMC,,2,consuming,
+DL,Delhi,Azadpur,TERMINAL,,2,consuming,Largest consuming mandi
+KA,Bengaluru,Bengaluru,APMC,,2,consuming+producing,Yeshwanthpur; Bangalore Rose/local onion
+KA,Dharwad,Hubballi,APMC,,2,producing,
+KA,Chitradurga,Chitradurga,APMC,,2,producing,
+KA,Vijayapura,Vijayapura,APMC,,2,producing,
+MP,Indore,Indore,APMC,,2,producing,
+MP,Mandsaur,Mandsaur,APMC,,2,producing,
+MP,Neemuch,Neemuch,APMC,,2,producing,
+MP,Shajapur,Shajapur,APMC,,2,producing,
+MP,Ujjain,Ujjain,APMC,,2,producing,
+GJ,Bhavnagar,Mahuva,APMC,,2,producing,White onion / dehydration hub
+GJ,Bhavnagar,Bhavnagar,APMC,,2,producing,
+GJ,Rajkot,Gondal,APMC,,2,producing,
+GJ,Rajkot,Rajkot,APMC,,2,producing,
+RJ,Alwar,Alwar,APMC,,2,producing,Late kharif onion
+RJ,Jodhpur,Jodhpur,APMC,,2,producing,
+AP,Kurnool,Kurnool,APMC,,2,producing,
+TG,Hyderabad,Bowenpally,APMC,,2,consuming,
+TG,Hyderabad,Malakpet,APMC,,2,consuming,
+WB,Kolkata,Kolkata,TERMINAL,,2,consuming,
+UP,Lucknow,Lucknow,APMC,,2,consuming,
+TN,Chennai,Koyambedu,TERMINAL,,2,consuming,
+BR,Patna,Patna,APMC,,2,consuming,

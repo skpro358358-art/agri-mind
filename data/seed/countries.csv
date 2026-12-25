@@ -1,0 +1,50 @@
+iso3,name,currency,comtrade_code,role
+WLD,World,,0,aggregate
+IND,India,INR,699,reporter
+BGD,Bangladesh,BDT,50,importer
+LKA,Sri Lanka,LKR,144,importer
+MYS,Malaysia,MYR,458,importer
+ARE,United Arab Emirates,AED,784,importer
+NPL,Nepal,NPR,524,importer
+KWT,Kuwait,KWD,414,importer
+QAT,Qatar,QAR,634,importer
+OMN,Oman,OMR,512,importer
+SGP,Singapore,SGD,702,importer
+VNM,Viet Nam,VND,704,importer
+BHR,Bahrain,BHD,48,importer
+GBR,United Kingdom,GBP,826,importer
+MUS,Mauritius,MUR,480,importer
+MDV,Maldives,MVR,462,importer
+FRA,France,EUR,251,importer
+BTN,Bhutan,BTN,64,importer
+IDN,Indonesia,IDR,360,importer
+BRN,Brunei,BND,96,importer
+CAN,Canada,CAD,124,importer
+SOM,Somalia,SOS,706,importer
+GAB,Gabon,XAF,266,importer
+USA,United States,USD,842,importer
+CIV,Cote d'Ivoire,XOF,384,importer
+AUS,Australia,AUD,36,importer
+THA,Thailand,THB,764,importer
+COM,Comoros,KMF,174,importer
+SYC,Seychelles,SCR,690,importer
+SAU,Saudi Arabia,SAR,682,importer
+DEU,Germany,EUR,276,importer
+COD,DR Congo,CDF,180,importer
+PHL,Philippines,PHP,608,importer
+MMR,Myanmar,MMK,104,importer
+CHN,China,CNY,156,competitor
+EGY,Egypt,EGP,818,competitor
+PAK,Pakistan,PKR,586,competitor
+NLD,Netherlands,EUR,528,competitor
+IRN,Iran,IRR,364,competitor
+TUR,Turkiye,TRY,792,competitor
+RUS,Russian Federation,RUB,643,importer
+IRQ,Iraq,IQD,368,importer
+JOR,Jordan,JOD,400,importer
+ESP,Spain,EUR,724,importer
+ITA,Italy,EUR,380,importer
+BEL,Belgium,EUR,56,importer
+AFG,Afghanistan,AFN,4,importer
+LBN,Lebanon,LBP,422,importer
+KEN,Kenya,KES,404,importer

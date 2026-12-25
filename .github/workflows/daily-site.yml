@@ -1,0 +1,108 @@
+# Agri Mind website with no server: every evening and morning GitHub downloads the new mandi prices, re-forecasts,
+# writes the app's data as files and publishes the website on GitHub Pages (https://<user>.github.io/<repo>/).
+#
+# The database lives between runs as a file on this repo's "state" release (no personal data: no account tables).
+# First run: it starts from data/bootstrap/agrimind-public.dump.
+# One-time setup: Settings > Pages > Source: GitHub Actions. Then Actions > Daily website > Run workflow.
+name: Daily website
+
+on:
+  schedule:
+    - cron: "45 16 * * *"      # 22:15 IST: MSAMB posts the day's prices by ~21:00
+    - cron: "30 0 * * *"       # 06:00 IST: fresh weather forecast, re-forecast
+  workflow_dispatch:
+
+permissions:
+  contents: write              # save the database to the "state" release
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    services:
+      db:
+        image: postgres:16
+        env: {POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: agrimind}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/agrimind
+      PGPASSWORD: postgres
+      ENV: staging
+      ALLOW_SYNTHETIC_DATA: "false"
+      TZ: Asia/Kolkata
+      COMTRADE_API_KEY: ${{ secrets.COMTRADE_API_KEY }}       # optional
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip, cache-dependency-path: backend/pyproject.toml}
+      - name: Install backend
+        run: |
+          sudo apt-get install -y -q postgresql-client-16 >/dev/null || true
+          pip install -q "./backend[ml]"
+
+      - name: Restore database
+        id: restore
+        run: |
+          mkdir -p state
+          if gh release download state --pattern agrimind-public.dump --pattern reports.tar.gz --dir state; then
+            echo "Using the database saved by the last run"
+          else
+            echo "First run: starting from data/bootstrap/agrimind-public.dump"
+            cp data/bootstrap/agrimind-public.dump state/
+          fi
+          pg_restore --no-owner --no-privileges -h localhost -U postgres -d agrimind state/agrimind-public.dump || true
+          [ -f state/reports.tar.gz ] && tar -xzf state/reports.tar.gz
+          n=$(psql -h localhost -U postgres -d agrimind -tAc "select count(*) from mkt.market_prices")
+          echo "price rows: $n"
+          test "$n" -gt 100000
+
+      - name: Prices, weather, forecasts, website data
+        working-directory: backend
+        run: python -m app.cloud_daily ../site-data
+
+      - name: Save database for the next run
+        if: steps.restore.outcome == 'success'
+        run: |
+          pg_dump -Fc -Z9 -h localhost -U postgres -d agrimind --no-owner --no-privileges \
+            $(for t in alert_events alert_rules devices notification_prefs notifications otp_codes subscriptions users; do echo --exclude-table-data=app.$t; done) \
+            -f state/agrimind-public.dump
+          tar -czf state/reports.tar.gz reports
+          gh release view state >/dev/null 2>&1 || gh release create state --title "Database (updated by the daily run)" \
+            --notes "Saved by .github/workflows/daily-site.yml. Public market data only, no personal data." --latest=false
+          gh release upload state state/agrimind-public.dump state/reports.tar.gz --clobber
+
+      - uses: actions/setup-node@v4
+        with: {node-version: 20, cache: npm, cache-dependency-path: mobile/package-lock.json}
+      - name: Build website
+        working-directory: mobile
+        run: |
+          repo="${GITHUB_REPOSITORY#*/}"
+          case "$repo" in *.github.io) base=/ ;; *) base="/$repo/" ;; esac
+          npm ci --no-audit --no-fund
+          EXPO_PUBLIC_API_URL=static EXPO_PUBLIC_BASE_PATH="$base" npx expo export --platform web --output-dir ../site
+          cp -r ../site-data ../site/data
+          cp ../site/index.html ../site/404.html          # deep links (e.g. /market/1) open the app
+          touch ../site/.nojekyll                         # serve the _expo folder
+          echo "Site for $base: $(find ../site -type f | wc -l) files"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: site}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: {name: github-pages, url: "${{ steps.deployment.outputs.page_url }}"}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

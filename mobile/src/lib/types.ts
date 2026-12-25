@@ -1,0 +1,162 @@
+// Shapes returned by the Agri Mind API (backend/app/api/*.py).
+export type Direction = "UP" | "DOWN" | "STABLE";
+export type Range = "1M" | "1Y" | "10Y";
+
+export interface Market {
+  id: number;
+  name: string;
+  names: Record<string, string>;
+  tier: number;
+  district: string;
+  state: string;
+  sub_yards: number;
+}
+export interface PricePoint {
+  date: string;
+  modal: number | null;
+  min: number | null;
+  max: number | null;
+  arrival_qtl: number | null;
+  main_yard_reported: boolean;
+  days: number;
+}
+export interface Prices {
+  market: { id: number; name: string; names: Record<string, string> };
+  commodity: string;
+  range: Range;
+  bucket: "day" | "week" | "month";
+  is_synthetic: boolean;
+  points: PricePoint[];
+}
+export interface Driver {
+  key: string;
+  impact_pct: number;
+}
+export interface ForecastItem {
+  horizon_days: number;
+  target_date: string;
+  p10: number;
+  p50: number;
+  p90: number;
+  direction: Direction;
+  confidence: number;
+  low_confidence: boolean;
+  drivers: Driver[];
+  model: string;
+  summary?: string | null;
+}
+export interface Forecast {
+  issue_date: string;
+  market_id: number;
+  is_synthetic: boolean;
+  disclaimer: string;
+  price: ForecastItem[];
+  arrival: ForecastItem[];
+}
+export interface Me {
+  email?: string | null;
+  id: string;
+  role: string;
+  language: string;
+  display_name?: string | null;
+  state?: string | null;
+  district?: string | null;
+  taluka?: string | null;
+  village?: string | null;
+  updates_opt_in?: boolean;
+  profile_complete?: boolean;
+  subscriptions: { commodity: string; market_id: number; market: string; names?: Record<string, string> }[];
+}
+export interface AlertItem {
+  date: string;
+  market_id: number;
+  severity: "INFO" | "WARN" | "CRITICAL";
+  text: string;
+  kind: string;
+  commodity?: string | null;   // null = about the mandi (weather), shown for every crop
+}
+export interface Prefs {
+  daily_brief: boolean;
+  brief_local_time: string;
+  quiet_start: string | null;
+  quiet_end: string | null;
+  channels: string[];
+}
+export interface AdvisorOption {
+  market_id: number;
+  market: string;
+  horizon_days: number;
+  price_date?: string;        // horizon 0: date of the main yard's latest report
+  p10: number;
+  p50: number;
+  p90: number;
+  confidence: number | null;
+  total_rs_p50: number;
+}
+export interface AdvisorResult {
+  best: AdvisorOption;
+  best_today: AdvisorOption | null;
+  extra_vs_selling_today_rs: number | null;
+  options: AdvisorOption[];
+  is_synthetic: boolean;
+  note: string;
+}
+
+export interface Commodity {
+  code: string;
+  name: string;
+  names: Record<string, string>;
+  category: string;
+  storage_loss_pct_week: number;
+  max_hold_days: number;
+}
+export interface PolicyStatus {
+  type: "EXPORT_BAN" | "EXPORT_DUTY" | "MEP";
+  from: string;
+  to: string | null;
+  value: number | null;
+  unit: string | null;
+}
+export interface ImporterRule {
+  iso3: string;
+  type: string;
+  from: string;
+  to: string | null;
+  value: number | null;
+  description: string;
+  source_url: string | null;
+}
+export interface ExportDestination {
+  iso3: string;
+  name: string;
+  qty_t: number;
+  value_usd: number;
+  unit_value_usd_t: number | null;
+  unit_value_rs_qtl?: number;
+  share_value_pct: number;
+  share_qty_pct: number;
+  change_qty_pct: number | null;
+  months_with_trade: number;
+  last_month: string | null;
+  rules: ImporterRule[];
+}
+export interface ExportDestinations {
+  commodity: string;
+  names: Record<string, string>;
+  source: string;
+  period: { from: string; to: string; months: number } | null;
+  totals?: { qty_t: number; value_usd: number; n_countries: number };
+  india_policy: PolicyStatus[];
+  domestic_7d: { modal_rs_qtl: number; to: string; markets: number; is_synthetic: boolean } | null;
+  fx?: { usd_inr: number; date: string } | null;
+  destinations: ExportDestination[];
+  is_sample?: boolean;
+}
+export interface ExportCountry {
+  commodity: string;
+  iso3: string;
+  country: string;
+  monthly: { month: string; qty_t: number; value_usd: number; unit_value_usd_t: number | null; share_pct: number | null }[];
+  forecast: { month: string; p10_t: number; p50_t: number; p90_t: number; method: string }[];
+  rules: ImporterRule[];
+}

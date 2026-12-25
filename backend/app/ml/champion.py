@@ -1,0 +1,37 @@
+"""Champion/challenger selection from backtest metrics.
+
+Per (target, horizon), among models whose 80% band covers 70–90% (well calibrated), start from the
+simplest one and move to a more complex model only if it beats the current pick by at least 2% on
+pinball loss. Ties and noise-level gains go to the simpler model. A challenger only replaces the current champion
+if it is at least 2% better on pinball AND no more than 2 points worse on direction accuracy.
+"""
+from __future__ import annotations
+
+import pandas as pd
+
+MIN_COVERAGE, MAX_COVERAGE = 70.0, 90.0
+MIN_GAIN = 0.02
+MAX_DIR_DROP = 2.0
+SIMPLICITY = {"persistence": 0, "seasonal_naive": 1, "lightgbm": 2}
+
+
+def select(metrics: pd.DataFrame) -> pd.DataFrame:
+    out = []
+    for (tgt, h), g in metrics.groupby(["target", "horizon"]):
+        ok = g[(g["coverage_80"] >= MIN_COVERAGE) & (g["coverage_80"] <= MAX_COVERAGE)]
+        pool = (ok if not ok.empty else g).assign(s=lambda x: x["model"].map(SIMPLICITY)).sort_values("s")
+        best = pool.iloc[0]
+        for _, cand in pool.iloc[1:].iterrows():
+            if cand["pinball"] <= best["pinball"] * (1 - MIN_GAIN):
+                best = cand
+        out.append({"target": tgt, "horizon": int(h), "champion": best["model"], "pinball": best["pinball"],
+                    "coverage_80": best["coverage_80"], "direction_acc": best["direction_acc"],
+                    "calibrated": not ok.empty})
+    return pd.DataFrame(out)
+
+
+def should_promote(current: dict, challenger: dict) -> bool:
+    better = challenger["pinball"] <= current["pinball"] * (1 - MIN_GAIN)
+    dir_ok = challenger["direction_acc"] >= current["direction_acc"] - MAX_DIR_DROP
+    calibrated = MIN_COVERAGE <= challenger["coverage_80"] <= MAX_COVERAGE
+    return bool(better and dir_ok and calibrated)

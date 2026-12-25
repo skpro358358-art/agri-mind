@@ -1,0 +1,14 @@
+{"elapsedTime":"0.1 secs","count":13,"error":"","_note":"Real response from comtradeapi.un.org/public/v1/preview/C/M/HS?reporterCode=699&period=202506&cmdCode=070310&flowCode=X (captured 2026-12-20), trimmed to World + top 12 partners and to the fields we use.","data":[
+{"period":"202506","reporterCode":699,"flowCode":"X","partnerCode":0,"cmdCode":"070310","netWgt":100190832,"qty":100190832,"primaryValue":27368352.161,"fobvalue":27368352.161,"isAggregate":true},
+{"period":"202506","reporterCode":699,"flowCode":"X","partnerCode":144,"cmdCode":"070310","netWgt":21677950,"qty":21677950,"primaryValue":6762771.995,"fobvalue":6762771.995,"isAggregate":true},
+{"period":"202506","reporterCode":699,"flowCode":"X","partnerCode":458,"cmdCode":"070310","netWgt":21374100,"qty":21374100,"primaryValue":6376867.254,"fobvalue":6376867.254,"isAggregate":true},
+{"period":"202506","reporterCode":699,"flowCode":"X","partnerCode":784,"cmdCode":"070310","netWgt":19301481,"qty":19301481,"primaryValue":4618361.385,"fobvalue":4618361.385,"isAggregate":true},
+{"period":"202506","reporterCode":699,"flowCode":"X","partnerCode":524,"cmdCode":"070310","netWgt":10068660,"qty":10068660,"primaryValue":1781529.45,"fobvalue":1781529.45,"isAggregate":true},
+{"period":"202506","reporterCode":699,"flowCode":"X","partnerCode":414,"cmdCode":"070310","netWgt":5016477,"qty":5016477,"primaryValue":1463339.185,"fobvalue":1463339.185,"isAggregate":true},
+{"period":"202506","reporterCode":699,"flowCode":"X","partnerCode":634,"cmdCode":"070310","netWgt":5053462,"qty":5053462,"primaryValue":1424288.021,"fobvalue":1424288.021,"isAggregate":true},
+{"period":"202506","reporterCode":699,"flowCode":"X","partnerCode":512,"cmdCode":"070310","netWgt":3391477,"qty":3391477,"primaryValue":1004215.381,"fobvalue":1004215.381,"isAggregate":true},
+{"period":"202506","reporterCode":699,"flowCode":"X","partnerCode":702,"cmdCode":"070310","netWgt":3182595,"qty":3182595,"primaryValue":810395.921,"fobvalue":810395.921,"isAggregate":true},
+{"period":"202506","reporterCode":699,"flowCode":"X","partnerCode":704,"cmdCode":"070310","netWgt":3623160,"qty":3623160,"primaryValue":710361.289,"fobvalue":710361.289,"isAggregate":true},
+{"period":"202506","reporterCode":699,"flowCode":"X","partnerCode":48,"cmdCode":"070310","netWgt":2073538,"qty":2073538,"primaryValue":560115.08,"fobvalue":560115.08,"isAggregate":true},
+{"period":"202506","reporterCode":699,"flowCode":"X","partnerCode":826,"cmdCode":"070310","netWgt":1056207,"qty":1056207,"primaryValue":427839.546,"fobvalue":427839.546,"isAggregate":true},
+{"period":"202506","reporterCode":699,"flowCode":"X","partnerCode":480,"cmdCode":"070310","netWgt":1064000,"qty":1064000,"primaryValue":401965.143,"fobvalue":401965.143,"isAggregate":true}]}

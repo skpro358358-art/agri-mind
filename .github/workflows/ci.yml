@@ -1,0 +1,45 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: backend}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install -e ".[dev,ml]"
+      - run: ruff check .
+      - run: pytest -q
+  image-deps:                      # install exactly what the Docker image installs, then import every module
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: backend}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install ".[ml]"
+      - run: >
+          python -c "import pkgutil, importlib, app;
+          [importlib.import_module(m.name) for m in pkgutil.walk_packages(app.__path__, 'app.')];
+          import pandas; pandas.DataFrame({'a': [1]}).to_markdown(); print('all modules import')"
+  mobile:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: mobile}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx jest
+  admin:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: admin}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx next build

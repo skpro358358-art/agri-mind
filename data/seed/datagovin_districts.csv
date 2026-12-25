@@ -1,0 +1,39 @@
+state,district,tier,notes
+Maharashtra,Nashik,1,"Lasalgaon, Pimpalgaon, Satana"
+Maharashtra,Pune,1,
+Maharashtra,Sholapur,1,old name: history to ~2025
+Maharashtra,Solapur,1,new name: recent rows only
+Maharashtra,Ahmednagar,2,old name: history
+Maharashtra,Ahilyanagar,2,new name: recent rows only
+Maharashtra,Satara,2,
+Maharashtra,Dhule,2,
+Maharashtra,Jalgaon,2,
+Maharashtra,Chattrapati Sambhajinagar,2,"old name Aurangabad returns 0 rows for onion (checked 2026-12-21)"
+Maharashtra,Beed,2,
+Maharashtra,Kolhapur,2,
+Maharashtra,Sangli,2,
+Maharashtra,Thane,2,"Kalyan, Vasai and other Thane markets"
+Maharashtra,Mumbai,2,"Mumbai (Vashi) is reported as market 'Mumbai', district 'Mumbai'"
+Maharashtra,Nagpur,2,
+NCT of Delhi,Delhi,2,"Azadpur; State must be 'NCT of Delhi', 'Delhi' returns 0"
+Karnataka,Bangalore,2,old name: history
+Karnataka,Bengaluru,2,new name: recent rows only
+Karnataka,Dharwad,2,
+Karnataka,Chitradurga,2,
+Karnataka,Bijapur,2,old name: history
+Karnataka,Vijayapura,2,new name: recent rows only
+Madhya Pradesh,Indore,2,
+Madhya Pradesh,Mandsaur,2,
+Madhya Pradesh,Neemuch,2,
+Madhya Pradesh,Shajapur,2,
+Madhya Pradesh,Ujjain,2,
+Gujarat,Bhavnagar,2,Mahuva
+Gujarat,Rajkot,2,
+Rajasthan,Alwar,2,
+Rajasthan,Jodhpur,2,
+Andhra Pradesh,Kurnool,2,
+Telangana,Hyderabad,2,
+West Bengal,Kolkata,2,
+Uttar Pradesh,Lucknow,2,
+Tamil Nadu,Chennai,2,
+Bihar,Patna,2,

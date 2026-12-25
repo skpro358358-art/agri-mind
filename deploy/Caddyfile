@@ -1,0 +1,32 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode gzip zstd
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy api:8000
+}
+
+# Admin dashboard: static files. ADMIN_ALLOW can limit it to office IPs (space-separated CIDRs).
+{$ADMIN_DOMAIN} {
+	@blocked not remote_ip {$ADMIN_ALLOW}
+	respond @blocked "Forbidden" 403
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Frame-Options DENY
+		X-Content-Type-Options nosniff
+		Content-Security-Policy "default-src 'self'; connect-src 'self' https://{$DOMAIN}; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:"
+	}
+	root * /srv/admin
+	try_files {path} {path}/ /index.html
+	file_server
+}
