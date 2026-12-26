@@ -9,7 +9,7 @@ import { HttpError } from "@/lib/cache";
 import { dayMonth, pct } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { monthYear } from "@/lib/format";
-import type { BalanceLine, EwayFlow, RainCategory, RainWindow } from "@/lib/types";
+import type { BalanceLine, EwayFlow, NdviWindow, RainCategory, RainWindow } from "@/lib/types";
 import { useState } from "react";
 
 const fmt = (n: number | null | undefined, d = 1) => (n == null ? "–" : n.toLocaleString("en-IN", { maximumFractionDigits: d }));
@@ -169,6 +169,58 @@ export function EwayView() {
             ))}
           </Card>
           <P muted>{t("ewaySource", { date: monthYear(d.latest.month, lang) })}</P>
+        </>
+      )}
+    </>
+  );
+}
+
+// Sentinel-2 greenness (NDVI) around onion-belt towns against the same 10-day window in earlier years. For
+// information only: not used in price forecasts until it has been checked against government crop estimates.
+export function SatelliteView() {
+  const { t, lang } = useSession();
+  const [state, setState] = useState("MH");
+  const r = useAsync(() => api.satellite(state).then((x) => x.data), [state]);
+  const none = r.error instanceof HttpError && r.error.status === 404;
+  const d = r.data;
+  const Bar = ({ w }: { w: NdviWindow }) => (
+    <View style={s.histRow}>
+      <Text style={s.histYear}>{dayMonth(w.from, lang)}</Text>
+      <View style={{ flex: 1, height: 16, backgroundColor: C.line, borderRadius: 4 }}>
+        {w.ndvi != null ? <View style={{ width: `${Math.max(0, Math.min(1, w.ndvi)) * 100}%`, height: 16, borderRadius: 4, backgroundColor: C.green }} /> : null}
+        {w.normal != null ? <View style={{ position: "absolute", left: `${Math.max(0, Math.min(1, w.normal)) * 100}%`, top: -2, width: 2, height: 20, backgroundColor: C.ink }} /> : null}
+      </View>
+      <Text style={s.histVal}>{w.ndvi != null ? w.ndvi.toFixed(2) : t("satCloudy")}</Text>
+    </View>
+  );
+  return (
+    <>
+      <StatePicker value={state} onChange={setState} />
+      {r.loading && !d ? <Loading /> : none ? <Card><P>{t("noSatellite")}</P></Card>
+        : r.error || !d ? <ErrorBox onRetry={r.reload} error={r.error} /> : (
+        <>
+          <P muted>{t("satIntro")}</P>
+          {d.districts.map((x) => (
+            <Card key={x.district}>
+              <H2>{x.district}</H2>
+              <P muted>{x.towns.join(", ")}</P>
+              <View style={s.balRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.balName}>{t("satLatest", { from: dayMonth(x.latest.from, lang), to: dayMonth(x.latest.to, lang) })}</Text>
+                  <Text style={s.small}>{t("satClear", { n: x.latest.clear_pct })}</Text>
+                </View>
+                <View style={{ alignItems: "flex-end" }}>
+                  <Text style={s.mid}>{x.latest.ndvi.toFixed(2)}</Text>
+                  {x.latest.vs_normal_pct != null ? (
+                    <Text style={[s.small, { color: x.latest.vs_normal_pct >= 0 ? C.up : C.down }]}>{t("satVsNormal", { v: pct(x.latest.vs_normal_pct, 1), n: x.latest.normal_years })}</Text>
+                  ) : <Text style={s.small}>{t("satNoNormal")}</Text>}
+                </View>
+              </View>
+              {x.series.map((w) => <Bar key={w.from} w={w} />)}
+            </Card>
+          ))}
+          <P muted>{t("satNote")}</P>
+          <P muted>{t("satSource")}</P>
         </>
       )}
     </>

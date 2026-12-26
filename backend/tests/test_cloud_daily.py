@@ -12,9 +12,9 @@ def names(d: str):
 
 def test_data_first_then_each_crop_features_backtest_forecast():
     thu = names("2026-12-24")
-    assert thu[:10] == ["msamb-daily", "india-daily", "weather-forecast", "weather-archive", "comtrade-extra",
-                       "world-production", "fx", "geocode", "eway", "score"]
-    assert thu[10:] == ["features:onion", "forecast:onion", "features:tomato", "forecast:tomato"]
+    assert thu[:11] == ["msamb-daily", "india-daily", "weather-forecast", "weather-archive", "comtrade-extra",
+                       "world-production", "fx", "geocode", "eway", "satellite", "score"]
+    assert thu[11:] == ["features:onion", "forecast:onion", "features:tomato", "forecast:tomato"]
     assert "alerts" not in thu and "plan" not in thu                      # need accounts
     sun = names("2026-12-27")
     assert sun.index("features:onion") < sun.index("backtest:onion") < sun.index("forecast:onion")

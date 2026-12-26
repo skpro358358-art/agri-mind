@@ -243,3 +243,11 @@ export interface Eway {
   latest: { month: string; within: EwayFlow; outgoing: EwayFlow; incoming: EwayFlow; net_out_rs_cr: number | null };
   outgoing_rank: number | null; states_ranked: number; source: string;
 }
+
+export interface NdviWindow { from: string; to: string; ndvi: number | null; clear_pct: number; normal: number | null }
+export interface NdviDistrict {
+  district: string; towns: string[];
+  latest: { from: string; to: string; ndvi: number; clear_pct: number; normal: number | null; normal_years: number; vs_normal_pct: number | null };
+  series: NdviWindow[];
+}
+export interface Satellite { state: string; districts: NdviDistrict[]; min_clear_pct: number; note: string; source: string }

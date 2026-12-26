@@ -40,6 +40,8 @@ jobs:
       TZ: Asia/Kolkata
       COMTRADE_API_KEY: ${{ secrets.COMTRADE_API_KEY }}       # optional
       DATA_GOV_IN_API_KEY: ${{ secrets.DATA_GOV_IN_API_KEY }} # all-India daily prices; without it only Maharashtra updates
+      CDSE_CLIENT_ID: ${{ secrets.CDSE_CLIENT_ID }}           # Copernicus OAuth client for Sentinel-2 NDVI; optional
+      CDSE_CLIENT_SECRET: ${{ secrets.CDSE_CLIENT_SECRET }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
