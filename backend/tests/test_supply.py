@@ -51,9 +51,11 @@ class _Cur:
 
     def execute(self, sql, args):
         assert "partner_iso3 = 'WLD'" in sql            # never add the per-country rows on top of the world total
-        self.q = args
+        self.q, self.imp = args, "'IMPORT'" in sql
 
     def fetchone(self):
+        if self.imp:
+            return (0.2, 12) if self.q[1] == "2022-07-01" else (None, 0)
         return self.rows.get(self.q[1], (None, 0, None))
 
 
@@ -75,6 +77,7 @@ def test_onion_balance_lines_are_labelled_and_residual_not_forced():
     assert lines["production"]["status"] == "verified" and lines["exports"]["status"] == "verified"
     assert lines["losses"]["status"] == "estimated" and lines["household"]["status"] == "estimated"
     assert lines["losses"]["lakh_t"] == round(302.08 * 0.0727, 2)
-    assert lines["other"]["lakh_t"] == round(302.08 - 26.95 - lines["losses"]["lakh_t"] - 193.61, 2)
+    assert lines["imports"]["lakh_t"] == 0.2 and lines["imports"]["status"] == "verified"
+    assert lines["other"]["lakh_t"] == round(302.08 + 0.2 - 26.95 - lines["losses"]["lakh_t"] - 193.61, 2)
     part = {l["key"]: l for l in y["2025-26"]["lines"]}
     assert part["exports"]["status"] == "partial" and part["exports"]["months"] == 5

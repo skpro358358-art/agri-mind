@@ -3,10 +3,12 @@ import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 
 import { CropPicker, useCommodities } from "@/components/CropPicker";
+import { CostsCard, MarketPicker } from "@/components/WorldViews";
 import { Banner, BigButton, C, Card, ErrorBox, H1, H2, Loading, P, Screen, SignInCard, useAsync } from "@/components/ui";
 import { api, LOGIN_ENABLED } from "@/lib/api";
 import { rupees, uniqueMarkets } from "@/lib/format";
 import { marketName, useSession } from "@/lib/session";
+import { transportRsPerQtl } from "@/lib/transport";
 import type { AdvisorResult } from "@/lib/types";
 
 const num = { fontSize: 20, borderWidth: 2, borderColor: C.line, borderRadius: 12, padding: 12, backgroundColor: "#fff", minWidth: 110 };
@@ -20,6 +22,8 @@ export default function Advisor() {
     return { subscriptions: all.filter((m) => pendingMarkets.includes(m.id)).map((m) => ({ commodity: crop, market_id: m.id, market: m.name, names: m.names })) };
   }, [guest, pendingMarkets.join(",")]);
   const crops = useCommodities();
+  const allMarkets = useAsync(() => api.markets("", "MH", 1000).then((r) => r.data), []);
+  const [from, setFrom] = useState<number | null>(null);
   const info = crops.data?.find((c) => c.code === crop);
   const [qty, setQty] = useState("50");
   const [loss, setLoss] = useState("1");
@@ -32,6 +36,10 @@ export default function Advisor() {
     setRes(null);
   }, [info, crop]);
   const subs = uniqueMarkets(me.data?.subscriptions ?? []);
+  const geo = new Map((allMarkets.data ?? []).map((m) => [m.id, m]));
+  const origin = from != null ? geo.get(from) : undefined;
+  const estimate = (id: number) => (origin && geo.get(id) ? transportRsPerQtl(origin, geo.get(id)!) : null);
+  const estimates = subs.map((x) => [x.market_id, estimate(x.market_id)] as const).filter(([, v]) => v != null);
 
   const run = async () => {
     if (!me.data) return;
@@ -58,17 +66,27 @@ export default function Advisor() {
           <TextInput style={num} keyboardType="decimal-pad" value={qty} onChangeText={setQty} accessibilityLabel={t("quantity")} />
           <P>{t("storageLoss")}</P>
           <TextInput style={num} keyboardType="decimal-pad" value={loss} onChangeText={setLoss} accessibilityLabel={t("storageLoss")} />
+          {subs.length ? <MarketPicker markets={allMarkets.data ?? []} value={from} onChange={setFrom} /> : null}
           {subs.map((s) => (
             <View key={s.market_id} style={{ gap: 6 }}>
               <P>{t("transport", { market: marketName({ name: s.market, names: s.names }, lang) })}</P>
               <TextInput style={num} keyboardType="decimal-pad" value={transport[s.market_id] ?? ""} placeholder="0"
                 onChangeText={(v) => setTransport({ ...transport, [s.market_id]: v })} accessibilityLabel={t("transport", { market: marketName({ name: s.market, names: s.names }, lang) })} />
+              {estimate(s.market_id) != null ? <P muted>{t("transportEst", { v: rupees(estimate(s.market_id)!) })}</P> : null}
             </View>
           ))}
+          {estimates.length ? (
+            <>
+              <BigButton label={t("useEstimates")} onPress={() => setTransport({ ...transport,
+                ...Object.fromEntries(estimates.map(([id, v]) => [id, String(v)])) })} />
+              <P muted>{t("transportNote")}</P>
+            </>
+          ) : null}
           <BigButton label={t("compare")} onPress={run} disabled={busy} />
         </Card>
       )}
       {err ? <ErrorBox onRetry={run} /> : null}
+      <CostsCard />
       {res ? (
         <Card>
           <H2>{t("bestOption")}</H2>

@@ -271,6 +271,9 @@ def phase2_command(conn, a) -> dict:
         return {"weather_rows": total}
     if a.cmd == "weather-forecast":
         return {"forecast_rows": X.load_weather(conn, OpenMeteoConnector().forecast(X.weather_points(conn), today_ist()))}
+    if a.cmd == "comtrade-extra":
+        from app.core.config import get_settings
+        return comtrade_extra(conn, ComtradeConnector(api_key=get_settings().comtrade_api_key or None), today_ist())
     if a.cmd == "comtrade":
         from app.core.config import get_settings
         ct, out = ComtradeConnector(api_key=get_settings().comtrade_api_key or None), {"loaded": 0, "unknown_partner_codes": set()}
@@ -292,11 +295,70 @@ def phase2_command(conn, a) -> dict:
     return build_and_store(conn, a.commodity or "onion", date.fromisoformat(a.start), date.fromisoformat(a.end))
 
 
+# Phase 3 pulls besides India's exports, filled a few months a day so the free Comtrade quota is never exhausted:
+# each run fetches up to EXTRA_PER_RUN months per pull that have not been tried yet (newest first), back to
+# EXTRA_FROM. A month is "tried" once a run fetched it without error, even if Comtrade had no rows for it.
+EXTRA_FROM = date(2019, 1, 1)
+EXTRA_PER_RUN = 8
+EXTRA_LAG_MONTHS = 2          # Comtrade monthly data arrive about two months late; recent months are re-tried
+EXTRA_PULLS = [
+    ("india_imports", "070310", [699], "M", None),
+    ("india_dehydrated_exports", "071220", [699], "X", [0]),
+    # competitors' own export reports to India's main buyers (mirror data) and to the world
+    ("competitors", "070310", [586, 818, 792, 528], "X", [0, 784, 50, 458, 144, 524, 702]),
+]
+
+
+def _months(a: date, b: date) -> list[date]:
+    out, y, m = [], a.year, a.month
+    while (y, m) <= (b.year, b.month):
+        out.append(date(y, m, 1))
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def extra_todo(tried: set[date], today: date, per_run: int = EXTRA_PER_RUN) -> list[date]:
+    """Months to fetch this run: never-tried months newest first, plus the last EXTRA_LAG_MONTHS (data arrive late)."""
+    last = date(today.year, today.month, 1)
+    months = _months(EXTRA_FROM, last)[:-1]                       # up to last month
+    recent = months[-EXTRA_LAG_MONTHS:]
+    todo = [m for m in reversed(months) if m not in tried and m not in recent][:per_run]
+    return sorted(set(todo) | set(recent))
+
+
+def comtrade_extra(conn, ct, today: date, per_run: int = EXTRA_PER_RUN) -> dict:
+    from app.pipeline import ext_load as X
+    out = {}
+    for name, hs, reporters, flow, partners in EXTRA_PULLS:
+        with conn.cursor() as cur:
+            cur.execute("""SELECT params->>'month' FROM raw.ingestion_runs
+                           WHERE flow_name='comtrade_extra' AND status='SUCCESS' AND params->>'pull'=%s""", (name,))
+            tried = {date.fromisoformat(r[0]) for r in cur.fetchall()}
+        n, done, failed = 0, 0, 0
+        for month in extra_todo(tried, today, per_run):
+            with conn.cursor() as cur:
+                run = L.start_run(cur, "comtrade", "comtrade_extra", {"pull": name, "month": month.isoformat()})
+            conn.commit()
+            try:
+                k = X.load_trade(conn, ct.query(month, hs, reporters, flow, partners))["loaded"]
+                status, err = "SUCCESS", None
+                n, done = n + k, done + 1
+            except Exception as e:  # noqa: BLE001 - recorded; the month is retried on a later run
+                k, status, err, failed = 0, "FAILED", str(e)[:200], failed + 1
+            with conn.cursor() as cur:
+                L.finish_run(cur, run, status, k, k, 0, err)
+            conn.commit()
+            if failed >= 2:                     # quota or outage: stop for today
+                break
+        out[name] = {"rows": n, "months_done": done, "failed": failed, "months_tried_before": len(tried)}
+    return out
+
+
 def main(argv=None):
     from app.core.config import get_settings
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["seed", "msamb-daily", "msamb-snapshot", "datagovin-daily", "datagovin-backfill", "datagovin-replay", "seed-phase2",
-                                    "weather-archive", "weather-forecast", "comtrade", "features", "exports"])
+                                    "weather-archive", "weather-forecast", "comtrade", "comtrade-extra", "features", "exports"])
     ap.add_argument("--start")
     ap.add_argument("--end")
     ap.add_argument("path", nargs="?")
@@ -312,7 +374,7 @@ def main(argv=None):
         if a.cmd == "seed":
             print(L.seed_reference(conn))
             return
-        if a.cmd in ("seed-phase2", "weather-archive", "weather-forecast", "comtrade", "features"):
+        if a.cmd in ("seed-phase2", "weather-archive", "weather-forecast", "comtrade", "comtrade-extra", "features"):
             print(json.dumps(phase2_command(conn, a), default=str, indent=2))
             return
         if a.cmd == "exports":

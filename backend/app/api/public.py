@@ -39,7 +39,7 @@ def markets(q: str | None = None, state: str | None = None, tier: int | None = Q
             with_data: bool = False, limit: int = Query(50, le=3000), conn=Depends(get_conn)):
     """Main APMCs only (sub-yards roll up into their parent). Search matches English or Marathi names."""
     sql = """SELECT m.id, m.name, m.names_i18n, m.priority_tier, d.name, s.code,
-                    (SELECT count(*) FROM ref.markets c WHERE c.parent_market_id = m.id)
+                    (SELECT count(*) FROM ref.markets c WHERE c.parent_market_id = m.id), m.latitude, m.longitude
              FROM ref.markets m JOIN ref.districts d ON d.id = m.district_id JOIN ref.states s ON s.id = d.state_id
              WHERE m.is_active AND m.parent_market_id IS NULL"""
     args: list = []
@@ -59,8 +59,9 @@ def markets(q: str | None = None, state: str | None = None, tier: int | None = Q
     args.append(limit)
     with conn.cursor() as cur:
         cur.execute(sql, args)
-        return [{"id": i, "name": n, "names": nm or {}, "tier": t, "district": d, "state": s, "sub_yards": k}
-                for i, n, nm, t, d, s, k in cur.fetchall()]
+        return [{"id": i, "name": n, "names": nm or {}, "tier": t, "district": d, "state": s, "sub_yards": k,
+                 "lat": float(la) if la is not None else None, "lon": float(lo) if lo is not None else None}
+                for i, n, nm, t, d, s, k, la, lo in cur.fetchall()]
 
 
 @router.get("/markets/{market_id}/prices")

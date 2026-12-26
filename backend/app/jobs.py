@@ -52,6 +52,10 @@ def schedule(now: datetime) -> list[Job]:
         Job("plan", "06:35", ("app.notify.cli", "plan")),
         Job("comtrade", "03:00", ("app.pipeline.flows", "comtrade", "--start", _months_back(now, 6),
                                   "--end", _months_back(now, 1)), monthly_day=5),
+        Job("fx", "05:10", ("app.pipeline.world", "fx")),                             # USD/INR, ECB reference
+        Job("geocode", "05:12", ("app.pipeline.world", "geocode")),                   # coordinates for new markets
+        Job("world-production", "03:10", ("app.pipeline.world", "production")),   # FAOSTAT; skips if fetched this week
+        Job("comtrade-extra", "03:20", ("app.pipeline.flows", "comtrade-extra")),     # competitors, imports: a few months a day
         Job("exports", "03:45", ("app.pipeline.flows", "exports"), monthly_day=5),
     ]
     # features + forecasts for each active crop are added at run time (see crop_jobs)

@@ -92,3 +92,30 @@ class OpenMeteoConnector:
             params = {**self._params(chunk, FORECAST_VARS), "forecast_days": days}
             out += parse(self.client.get(FORECAST_URL, params=params).json(), chunk, True, issued_on)
         return out
+
+
+# ------------------------------------------------------------------ geocoding (market coordinates)
+GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
+
+
+def pick_place(results: list[dict], state_name: str, district: str | None) -> dict | None:
+    """Best geocoding hit in India: same state required; same district (admin2) preferred; then most populous."""
+    def norm(x):
+        return " ".join(str(x or "").lower().replace("district", "").split())
+    hits = [r for r in results if r.get("country_code") == "IN" and norm(r.get("admin1")) == norm(state_name)]
+    if not hits:
+        return None
+    same = [r for r in hits if district and norm(district) in (norm(r.get("admin2")), norm(r.get("admin3")))]
+    pool = same or hits
+    return max(pool, key=lambda r: r.get("population") or 0) | {"_district_match": bool(same)}
+
+
+def geocode(client: PoliteClient, name: str, state_name: str, district: str | None) -> dict | None:
+    """Open-Meteo geocoding (GeoNames). Market names often carry 'APMC', '(F&V)' and the like: those are stripped."""
+    import re
+    q = re.sub(r"\(.*?\)|\bapmc\b|\bmarket( yard)?\b|\bmandi\b|\bkrushi\b|\bsub yard\b", " ", name, flags=re.IGNORECASE)
+    q = " ".join(q.replace("-", " ").split())
+    if not q:
+        return None
+    r = client.get(GEOCODE_URL, params={"name": q, "count": 10, "language": "en", "countryCode": "IN"})
+    return pick_place(r.json().get("results") or [], state_name, district)

@@ -1,8 +1,11 @@
 // Dubai (UAE) onion outlook: the price UAE buyers pay for Indian onion (export price at the Indian port), for the
 // months after the last published trade figures and next month, plus India's shipments to the UAE.
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { C, Card, ErrorBox, H1, H2, Loading, P, Screen, useAsync } from "@/components/ui";
+import { CompetitorsView, WorldView } from "@/components/WorldViews";
+
+import { C, Card, Chip, ErrorBox, H1, H2, Loading, P, Screen, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
 import { HttpError } from "@/lib/cache";
 import type { Key } from "@/lib/i18n";
@@ -17,14 +20,22 @@ const dh = (n: number) => n.toFixed(2);
 
 export default function Dubai() {
   const { t, lang } = useSession();
-  const data = useAsync(() => api.dubai().then((r) => r.data), []);
+  const [view, setView] = useState<"outlook" | "competitors" | "world">("outlook");
+  const data = useAsync(() => (view === "outlook" ? api.dubai().then((r) => r.data) : Promise.resolve(null)), [view]);
   const none = data.error instanceof HttpError && data.error.status === 404;
   return (
     <Screen>
       <H1>{t("dubaiTitle")}</H1>
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+        <Chip label={t("viewOutlook")} selected={view === "outlook"} onPress={() => setView("outlook")} />
+        <Chip label={t("viewCompetitors")} selected={view === "competitors"} onPress={() => setView("competitors")} />
+        <Chip label={t("viewWorld")} selected={view === "world"} onPress={() => setView("world")} />
+      </View>
+      {view === "competitors" ? <CompetitorsView /> : view === "world" ? <WorldView /> : (<>
       <P muted>{t("dubaiIntro")}</P>
       {data.loading && !data.data ? <Loading /> : none ? <Card><P>{t("noTradeData")}</P></Card>
         : data.error || !data.data ? <ErrorBox onRetry={data.reload} error={data.error} /> : <Body d={data.data} />}
+      </>)}
     </Screen>
   );
 

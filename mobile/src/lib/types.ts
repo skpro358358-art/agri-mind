@@ -5,6 +5,8 @@ export type Range = "1M" | "1Y" | "10Y";
 export interface Market {
   id: number;
   name: string;
+  lat?: number | null;
+  lon?: number | null;
   names: Record<string, string>;
   tier: number;
   district: string;
@@ -220,3 +222,16 @@ export interface WeatherReport {
 export interface BalanceLine { key: "production" | "exports" | "losses" | "household" | "other"; lakh_t: number | null; status: "verified" | "partial" | "estimated" | "residual"; months?: number; note: string; source?: string }
 export interface OnionBalance { unit: string; years: { crop_year: string; lines: BalanceLine[]; available_after_exports_losses: number; cover_ratio: number | null }[]; not_public: string[] }
 export interface ColdStorage { year: number; since: number; india_lakh_t: number; india_history: { year: number; capacity_lakh_t: number }[]; states: { geo: string; name: string; capacity_lakh_t: number; change_pct: number | null }[]; note: string; source: string }
+
+export interface CompetitorOrigin { iso3: string; name: string; tonnes: number; usd_per_kg: number | null; share_pct: number | null; prev_share_pct: number | null }
+export interface CompetitorBuyer { iso3: string; name: string; total_t: number; origins: CompetitorOrigin[]; india_share_pct: number | null; india_prev_share_pct: number | null }
+export interface Competitors {
+  from: string; to: string; buyers: CompetitorBuyer[]; not_reporting: string[]; source: string;
+  india_imports: { tonnes: number | null; months: number }; india_dehydrated_exports: { tonnes: number | null; usd: number | null; months: number };
+}
+export interface WorldOnion { year: number; world_t: number | null; top: { area: string; production_t: number; share_pct: number | null }[]; india_rank: number | null; source: string }
+export interface Costs {
+  usd_inr: { rate: number; date: string; change_30d_pct: number; aed_inr: number | null; source: string } | null;
+  diesel: { city: string; rs_per_litre: number; as_of: string; earlier: { rs_per_litre: number; as_of: string } }[];
+  freight_rs_per_tonne_km: { average: number; heavy_trailer: number; light_truck: number; study: string };
+}

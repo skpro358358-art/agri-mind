@@ -1,0 +1,8 @@
+city,fuel,as_of,rs_per_litre,source_url
+Delhi,diesel,2025-12-01,87.62,https://www.businesstoday.in/fuel-price/diesel-price-in-delhi-today
+Delhi,diesel,2026-04-01,87.67,https://www.businesstoday.in/fuel-price/diesel-price-in-delhi-today
+Delhi,diesel,2026-05-31,95.20,https://www.businesstoday.in/fuel-price/diesel-price-in-delhi-today
+Delhi,diesel,2026-12-22,95.20,https://news24online.com/business/petrol-diesel-price-cut-today-petrol-gets-cheaper-by-rs-5-diesel-by-rs-3-across-7200-pumps-check-latest-prices-here/965389/
+Mumbai,diesel,2026-02-28,90.03,https://www.businesstoday.in/fuel-price/diesel-price-in-greater-mumbai-today
+Mumbai,diesel,2026-06-28,97.83,https://www.businesstoday.in/fuel-price/diesel-price-in-greater-mumbai-today
+Mumbai,diesel,2026-12-22,97.83,https://news24online.com/business/petrol-diesel-price-cut-today-petrol-gets-cheaper-by-rs-5-diesel-by-rs-3-across-7200-pumps-check-latest-prices-here/965389/

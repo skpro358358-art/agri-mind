@@ -129,6 +129,12 @@ def balance(conn, seed_dir: Path = SEED_DIR) -> dict:
                              AND period_month BETWEEN %s AND %s""", (EXPORT_HS, start, end))
             exp, months, last = cur.fetchone()
         exp = round(float(exp), 2) if exp is not None else None
+        with conn.cursor() as cur:
+            cur.execute("""SELECT sum(qty_kg) / 1e8, count(DISTINCT period_month) FROM ext.trade_flows
+                           WHERE reporter_iso3 = 'IND' AND partner_iso3 = 'WLD' AND flow = 'IMPORT' AND hs_code = %s
+                             AND period_month BETWEEN %s AND %s""", (EXPORT_HS, start, end))
+            imp, imp_months = cur.fetchone()
+        imp = round(float(imp), 2) if imp is not None else None
         loss = round(prod * LOSS_PCT / 100, 2)
         lines = [
             {"key": "production", "lakh_t": prod, "status": "verified",
@@ -140,7 +146,10 @@ def balance(conn, seed_dir: Path = SEED_DIR) -> dict:
              "note": f"{LOSS_PCT}% of production (NABCONS 2022 study); storage losses in chawls can be higher",
              "source": LOSS_SOURCE},
         ]
-        avail = round(prod - (exp or 0) - loss, 2)
+        if imp is not None:
+            lines.insert(1, {"key": "imports", "lakh_t": imp, "status": "verified" if imp_months == 12 else "partial",
+                             "months": imp_months, "note": "India-reported imports, HS 070310", "source": "UN Comtrade"})
+        avail = round(prod + (imp or 0) - (exp or 0) - loss, 2)
         if hh:
             lines.append({"key": "household", "lakh_t": hh["lakh_t"], "status": "estimated",
                           "note": f"Household consumption from MoSPI survey {hh['year']}, carried forward unchanged",
@@ -152,7 +161,7 @@ def balance(conn, seed_dir: Path = SEED_DIR) -> dict:
         out.append({"crop_year": cy, "lines": lines, "available_after_exports_losses": avail,
                     "cover_ratio": round(avail / hh["lakh_t"], 2) if hh else None})
     return {"commodity": "onion", "unit": "lakh tonnes", "crop_year_months": "July-June", "years": out,
-            "imports_note": "Imports are small (tens of thousands of tonnes in a year) and are not counted.",
+            "imports_note": "Imports are added where loaded (UN Comtrade); they are small.",
             "not_public": ["opening and closing stocks (farm chawls and trader stores)", "processing use"]}
 
 
