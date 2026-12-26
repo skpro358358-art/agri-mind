@@ -57,3 +57,11 @@ def test_ablation_decision_rule():
     assert decide(base, {15: 17.1, 30: 22.8, 60: 28.1, 90: 34.0})["keep"]          # 3.5% better at 30 days
     assert not decide(base, {15: 17.0, 30: 22.1, 60: 28.0, 90: 34.0})["keep"]      # noise
     assert not decide(base, {15: 16.5, 30: 23.0, 60: 28.0, 90: 34.0})["keep"]      # helps 30 but hurts 15 by 3%
+
+
+def test_clearly_lower_wape_with_equal_pinball_wins():
+    m = _metrics([(90, "persistence", 288, 45.6), (90, "lightgbm", 235.6, 38.0), (90, "xgboost", 235.3, 35.8),
+                  (60, "persistence", 223, 35.2), (60, "lightgbm", 196.1, 29.9), (60, "xgboost", 200.4, 28.1)])
+    c = champion.select(m).set_index("horizon")["champion"]
+    assert c[90] == "xgboost"          # 6% lower WAPE, same pinball
+    assert c[60] == "lightgbm"         # xgboost's range 2.2% worse on pinball: stays with the simpler model

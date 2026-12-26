@@ -26,6 +26,19 @@ def _wape_ok(cand, best) -> bool:
     return math.isnan(c) or math.isnan(b) or c <= b
 
 
+def _better(cand, best) -> bool:
+    """Move to the more complex model if it is clearly better on the whole range (pinball, >= 2%) without a worse
+    middle forecast (WAPE), or clearly better on the middle forecast (WAPE, >= 2%) without a range more than 2% worse.
+    The second path was added on 27 Dec 2026: at 60-90 days XGBoost had 6% lower WAPE than LightGBM with equal pinball."""
+    if cand["pinball"] <= best["pinball"] * (1 - MIN_GAIN) and _wape_ok(cand, best):
+        return True
+    try:
+        c, b = float(cand["WAPE"]), float(best["WAPE"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    return c <= b * (1 - MIN_GAIN) and cand["pinball"] <= best["pinball"] * (1 + MIN_GAIN)
+
+
 def select(metrics: pd.DataFrame) -> pd.DataFrame:
     out = []
     for (tgt, h), g in metrics.groupby(["target", "horizon"]):
@@ -33,7 +46,7 @@ def select(metrics: pd.DataFrame) -> pd.DataFrame:
         pool = (ok if not ok.empty else g).assign(s=lambda x: x["model"].map(SIMPLICITY)).sort_values("s")
         best = pool.iloc[0]
         for _, cand in pool.iloc[1:].iterrows():
-            if cand["pinball"] <= best["pinball"] * (1 - MIN_GAIN) and _wape_ok(cand, best):
+            if _better(cand, best):
                 best = cand
         out.append({"target": tgt, "horizon": int(h), "champion": best["model"], "pinball": best["pinball"],
                     "coverage_80": best["coverage_80"], "direction_acc": best["direction_acc"],
