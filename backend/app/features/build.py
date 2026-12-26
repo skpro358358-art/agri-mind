@@ -124,7 +124,8 @@ def policy_features(dates: pd.DatetimeIndex, events: pd.DataFrame, include_unrev
     e["effective_from"] = pd.to_datetime(e["effective_from"])
     e["effective_to"] = pd.to_datetime(e["effective_to"])
     f = pd.DataFrame(index=dates, data={"export_ban": 0.0, "export_duty_pct": 0.0, "mep_usd": 0.0,
-                                        "buffer_release_active": 0.0, "procurement_price": np.nan})
+                                        "buffer_release_active": 0.0, "buffer_release_lmt": 0.0,
+                                        "procurement_price": np.nan})
     change_points: list[pd.Timestamp] = []
     for _, r in e.iterrows():
         start, end = r["effective_from"], r["effective_to"]
@@ -137,7 +138,11 @@ def policy_features(dates: pd.DatetimeIndex, events: pd.DataFrame, include_unrev
         elif t == "MEP":
             f.loc[active, "mep_usd"] = r["value"]
         elif t == "BUFFER_RELEASE":
-            f.loc[(dates >= start) & (dates <= start + pd.Timedelta(days=120)), "buffer_release_active"] = 1.0
+            win = (dates >= start) & (dates <= start + pd.Timedelta(days=120))
+            f.loc[win, "buffer_release_active"] = 1.0
+            # buffer size behind the release, lakh tonnes; a top-up release adds to what is already being released
+            if pd.notna(r["value"]):
+                f.loc[win, "buffer_release_lmt"] += float(r["value"]) / 1e5
         elif t == "OTHER" and r["unit"] == "INR_PER_QTL":
             f.loc[dates >= start, "procurement_price"] = r["value"]
         if t in ("EXPORT_BAN", "EXPORT_DUTY", "MEP"):

@@ -34,10 +34,10 @@ def q(conn, sql, *a):
 
 def test_seed_phase2(conn):
     out = X.seed_phase2(conn)
-    assert out["policy_events"] == 12
+    assert out["policy_events"] == 22
     assert out["catchment_links"] == 25
     assert X.seed_phase2(conn) == out                         # idempotent
-    assert q(conn, "SELECT count(*) FROM ext.policy_events")[0][0] == 12
+    assert q(conn, "SELECT count(*) FROM ext.policy_events")[0][0] == 22
     assert q(conn, "SELECT count(*) FROM ext.weather_points")[0][0] == 19
 
 

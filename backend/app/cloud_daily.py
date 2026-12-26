@@ -51,6 +51,7 @@ def main(argv=None):
     from app.jobs import _active_crops
     now = datetime.now(IST)
     results = [run(["app.core.migrate"], "migrate")]
+    results.append(run(["app.pipeline.policy_seed"], "seed"))          # curated events; rebuilds onion features if they changed
     root = Path(__file__).resolve().parents[2]
     for f in sorted((root / "data" / "bootstrap").glob("prices-*.csv*")):     # one-time history files; loaded once
         results.append(run(["app.pipeline.import_prices", str(f)], f"import:{f.name}"))

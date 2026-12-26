@@ -154,3 +154,26 @@ def test_policy_features_without_any_events():
     cols = ["event_type", "effective_from", "effective_to", "value", "unit", "is_reviewed"]
     f = policy_features(dates, pd.DataFrame([], columns=cols))
     assert len(f) == 5 and f["export_ban"].sum() == 0
+
+
+def test_buffer_release_size_in_lakh_tonnes_and_top_ups_add():
+    import pandas as pd
+
+    from app.features.build import policy_features
+    ev = pd.DataFrame([
+        {"event_type": "BUFFER_RELEASE", "effective_from": "2023-08-11", "effective_to": None, "value": 300000, "unit": "TONNES", "is_reviewed": True},
+        {"event_type": "BUFFER_RELEASE", "effective_from": "2023-10-28", "effective_to": None, "value": 200000, "unit": "TONNES", "is_reviewed": True},
+    ])
+    f = policy_features(pd.DatetimeIndex(["2023-08-01", "2023-09-01", "2023-11-01", "2024-01-15", "2024-03-01"]), ev)
+    assert list(f["buffer_release_lmt"]) == [0.0, 3.0, 5.0, 2.0, 0.0]
+    assert list(f["buffer_release_active"]) == [0, 1, 1, 1, 0]
+
+
+def test_seed_buffer_rows_are_reviewed_and_sourced():
+    import csv
+    from pathlib import Path
+    with open(Path(__file__).resolve().parents[2] / "data/seed/policy_events.csv", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    buf = [r for r in rows if r["event_type"].startswith("BUFFER")]
+    assert len(buf) >= 10 and all(r["source_url"].startswith("https://") and r["reviewed"] == "true" for r in buf)
+    assert len({(r["event_type"], r["effective_from"]) for r in rows}) == len(rows)      # seed keys unique
