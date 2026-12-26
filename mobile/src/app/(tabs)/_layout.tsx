@@ -20,6 +20,7 @@ export default function TabLayout() {
       <Tabs.Screen name="index" options={{ title: t("home"), tabBarIcon: icon("home") }} />
       <Tabs.Screen name="markets" options={{ title: t("markets"), tabBarIcon: icon("line-chart") }} />
       <Tabs.Screen name="advisor" options={{ title: t("advisorTab"), tabBarIcon: icon("balance-scale") }} />
+      <Tabs.Screen name="dubai" options={{ title: t("dubaiTab"), tabBarIcon: icon("plane") }} />
       <Tabs.Screen name="supply" options={{ title: t("supplyTab"), tabBarIcon: icon("leaf") }} />
       <Tabs.Screen name="exports" options={{ title: t("exportsTab"), tabBarIcon: icon("globe"), href: exporter ? undefined : null }} />
       <Tabs.Screen name="alerts" options={{ title: t("alerts"), tabBarIcon: icon("bell"), href: LOGIN_ENABLED ? undefined : null }} />

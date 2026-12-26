@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.api.deps import settings
 from app.core.db import get_conn
 from app.core.timeutil import today_ist
+from app.exports import dubai as D
 from app.exports import summary as S
 
 router = APIRouter(prefix="/v1/exports", tags=["exports"])
@@ -32,3 +33,12 @@ def country(commodity: str, iso3: str, conn=Depends(get_conn)):
         return S.country(conn, commodity, iso3.upper(), today_ist())
     except LookupError as e:
         raise HTTPException(404, f"Unknown '{e}'") from None
+
+
+@router.get("/{commodity}/dubai")
+def dubai(commodity: str, conn=Depends(get_conn)):
+    """Dubai/UAE outlook: India's export price to the UAE, published months and estimates up to next month."""
+    try:
+        return D.outlook(conn, commodity, today_ist())
+    except LookupError:
+        raise HTTPException(404, f"No Dubai outlook for '{commodity}'") from None

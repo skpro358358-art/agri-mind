@@ -5,7 +5,7 @@ import { Platform } from "react-native";
 import { cachedGet, HttpError, type CachedResult } from "./cache";
 import * as demo from "./demo";
 import { type AdvisorBase, combineAdvisor, filterMarkets, staticPath } from "./static";
-import type { AdvisorResult, AlertItem, Commodity, ExportCountry, ExportDestinations, Forecast, Market, Me, Prefs, Prices, Range, CropSupply } from "./types";
+import type { AdvisorResult, AlertItem, Commodity, ExportCountry, ExportDestinations, Forecast, Market, Me, Prefs, Prices, Range, CropSupply, DubaiOutlook } from "./types";
 
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === "1";
 // Build-time default. An empty EXPO_PUBLIC_API_URL (the "laptop" build) means: ask on first launch (src/app/server.tsx).
@@ -132,6 +132,8 @@ export const api = {
           commodity: crop, quantity_qtl: quantity, storage_loss_pct_per_week: lossPctWeek, lang,
           options: Object.entries(transport).map(([id, t]) => ({ market_id: Number(id), transport_rs_per_qtl: t })),
         }),
+  dubai: (): Promise<CachedResult<DubaiOutlook>> =>
+    DEMO ? Promise.reject(new HttpError(404, null)) : get("/v1/exports/onion/dubai"),
   supply: (crop: string): Promise<CachedResult<CropSupply>> =>
     DEMO ? Promise.reject(new HttpError(404, null)) : get(`/v1/supply/${crop}`),
   exports: (crop: string): Promise<CachedResult<ExportDestinations>> =>

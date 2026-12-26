@@ -173,3 +173,17 @@ export interface CropSupply {
   history: { crop_year: string; release: string; release_date: string; area_lakh_ha: number | null; production_lakh_t: number | null }[];
   sources: string[];
 }
+
+export interface DubaiBand { p10: number; p50: number; p90: number }
+export interface DubaiEstimate {
+  month: string; kind: "estimate" | "estimate_month_to_date" | "forecast"; months_after_published: number;
+  lasalgaon_rs_qtl: number; elasticity: number; usd_t: DubaiBand; aed_kg: DubaiBand;
+  typical_error_pct: number; naive_error_pct: number;
+}
+export interface DubaiOutlook {
+  commodity: string; last_published_month: string; aed_per_usd: number;
+  published: { month: string; qty_t: number; usd_t: number; aed_kg: number; lasalgaon_rs_qtl: number }[];
+  estimates: DubaiEstimate[];
+  volume_forecast: { month: string; p50_t: number }[];
+  lasalgaon_forecast: { target_date: string; p50: number } | null;
+}
