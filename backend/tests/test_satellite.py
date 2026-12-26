@@ -88,11 +88,12 @@ def test_plan_caps_history_and_refreshes_once_a_day():
     todo = P.plan(pts, {}, {}, date(2026, 12, 26), now)
     fresh = [t for t in todo if t[3] == date(2026, 11, 7)]
     assert len(fresh) == 19 and len(todo) == P.HISTORY_PER_RUN + 19          # history (incl. this year) capped at 40
-    full = {i: set(range(2019, 2026)) for i in range(1, 20)}
+    full = {i: set(range(2019, 2027)) for i in range(1, 20)}
+    jan1 = {i: date(2026, 1, 1) for i in range(1, 20)}
     recent = {i: now - timedelta(hours=3) for i in range(1, 20)}
-    assert P.plan(pts, full, recent, date(2026, 12, 26), now) == []            # fetched 3 h ago: nothing to do
+    assert P.plan(pts, full, recent, date(2026, 12, 26), now, jan1) == []      # fetched 3 h ago: nothing to do
     stale = {i: now - timedelta(hours=21) for i in range(1, 20)}
-    again = P.plan(pts, full, stale, date(2026, 12, 26), now)
+    again = P.plan(pts, full, stale, date(2026, 12, 26), now, jan1)
     assert len(again) == 19 and again[0][3] == date(2026, 11, 7)              # window start, not mid-window
 
 
