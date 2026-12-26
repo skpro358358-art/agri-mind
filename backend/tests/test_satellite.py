@@ -86,8 +86,8 @@ def test_plan_caps_history_and_refreshes_once_a_day():
     now = datetime(2026, 12, 26, 12, tzinfo=UTC)
     pts = [(i, f"p{i}", 20.0, 74.0) for i in range(1, 20)]
     todo = P.plan(pts, {}, {}, date(2026, 12, 26), now)
-    hist = [t for t in todo if t[3].year < 2026]
-    assert len(hist) == P.HISTORY_PER_RUN and len(todo) == P.HISTORY_PER_RUN + 19
+    fresh = [t for t in todo if t[3] == date(2026, 11, 7)]
+    assert len(fresh) == 19 and len(todo) == P.HISTORY_PER_RUN + 19          # history (incl. this year) capped at 40
     full = {i: set(range(2019, 2026)) for i in range(1, 20)}
     recent = {i: now - timedelta(hours=3) for i in range(1, 20)}
     assert P.plan(pts, full, recent, date(2026, 12, 26), now) == []            # fetched 3 h ago: nothing to do
@@ -123,10 +123,10 @@ def test_water_flag_needs_twice_usual_and_three_years():
 
 
 def test_plan_fills_this_year_before_refresh_window():
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from app.pipeline import satellite as P
-    now = datetime(2026, 12, 26, 12, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 26, 12, tzinfo=UTC)
     pts = [(1, "p1", 20.0, 74.0)]
     full = {1: set(range(2019, 2027))}
     todo = P.plan(pts, full, {1: now}, date(2026, 12, 26), now, {1: date(2026, 11, 7)})
