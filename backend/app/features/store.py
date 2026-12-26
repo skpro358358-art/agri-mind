@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 import psycopg
@@ -44,6 +45,11 @@ def load_inputs(conn: psycopg.Connection, commodity: str, start: date, end: date
     if commodity == "onion":          # the PSF buffer is onion only
         buffer = _df(conn, """SELECT season, as_of, quantity_t::float FROM ext.gov_procurement
                               WHERE event = 'PROCUREMENT' AND status = 'actual' AND quantity_t IS NOT NULL""")
+    production = None
+    hp = Path(__file__).resolve().parents[3] / "data" / "seed" / "hort_estimates.csv"
+    if hp.exists():
+        h = pd.read_csv(hp, dtype=str)
+        production = h[(h["crop"] == commodity) & (h["geo"] == "IN") & h["production_lakh_t"].notna()].copy()
     catchments: dict[int, dict[str, float]] = {}
     for _, r in catch.iterrows():
         catchments.setdefault(int(r["group_id"]), {})[r["name"]] = float(r["weight"])
@@ -53,7 +59,7 @@ def load_inputs(conn: psycopg.Connection, commodity: str, start: date, end: date
         if c in fc:
             fc[c] = fc[c].astype(float)
     return {"prices": prices, "events": events, "weather_obs": weather, "weather_fc": fc, "catchments": catchments, "trade": trade,
-            "buffer": buffer}
+            "buffer": buffer, "production": production}
 
 
 def _clean(v):

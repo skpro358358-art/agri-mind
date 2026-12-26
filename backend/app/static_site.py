@@ -139,6 +139,7 @@ def export(out: Path, conn, client: TestClient) -> dict:
                 e.get(f"/v1/exports/{c}/countries/{d['iso3']}")
         stats[c] = {"markets": len(ids), "forecasts": nf, "advisor": na}
     e.get("/v1/gov/onion/buffer")
+    e.get("/v1/supply/onion/districts", {"state": "MH"})
     for st in states:
         e.get("/v1/satellite", {"state": st["code"]})     # 404 (not saved) until Sentinel-2 data are loaded
     for st in states:

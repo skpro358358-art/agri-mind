@@ -5,7 +5,7 @@ import { Platform } from "react-native";
 import { cachedGet, HttpError, type CachedResult } from "./cache";
 import * as demo from "./demo";
 import { type AdvisorBase, combineAdvisor, filterMarkets, staticPath } from "./static";
-import type { AdvisorResult, AlertItem, Commodity, ExportCountry, ExportDestinations, Forecast, Market, Me, Prefs, Prices, Range, CropSupply, DubaiOutlook, MarketCompare, Accuracy, ColdStorage, OnionBalance, WeatherReport, Competitors, WorldOnion, Costs, Eway, Satellite, GovBuffer } from "./types";
+import type { AdvisorResult, AlertItem, Commodity, ExportCountry, ExportDestinations, Forecast, Market, Me, Prefs, Prices, Range, CropSupply, DubaiOutlook, MarketCompare, Accuracy, ColdStorage, OnionBalance, WeatherReport, Competitors, WorldOnion, Costs, Eway, Satellite, GovBuffer, DistrictStats } from "./types";
 
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === "1";
 // Build-time default. An empty EXPO_PUBLIC_API_URL (the "laptop" build) means: ask on first launch (src/app/server.tsx).
@@ -138,6 +138,8 @@ export const api = {
     DEMO ? Promise.reject(new HttpError(404, null)) : get(`/v1/accuracy/${crop}`),
   dubai: (): Promise<CachedResult<DubaiOutlook>> =>
     DEMO ? Promise.reject(new HttpError(404, null)) : get("/v1/exports/onion/dubai"),
+  onionDistricts: (state = "MH"): Promise<CachedResult<DistrictStats>> =>
+    DEMO ? Promise.reject(new HttpError(404, null)) : get(`/v1/supply/onion/districts?state=${state}`),
   govBuffer: (): Promise<CachedResult<GovBuffer>> =>
     DEMO ? Promise.reject(new HttpError(404, null)) : get(`/v1/gov/onion/buffer`),
   satellite: (state = "MH"): Promise<CachedResult<Satellite>> =>

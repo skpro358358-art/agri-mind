@@ -17,7 +17,7 @@ REBUILD_FROM = date(2019, 1, 1)       # first policy event in the seed is Sep 20
 NAME = "policy_events.csv"
 
 
-FILES = ("policy_events.csv", "gov_buffer.csv")
+FILES = ("policy_events.csv", "gov_buffer.csv", "hort_estimates.csv")
 
 
 def file_sha(path) -> str:
@@ -79,6 +79,26 @@ def load_buffer(conn, seed_dir) -> dict:
     return n
 
 
+def load_district_stats(conn, seed_dir) -> int:
+    import csv
+    n = 0
+    with conn.cursor() as cur, open(seed_dir / "district_crop_stats.csv", encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            key = ":".join((r["crop"], r["state_code"], r["district"], r["taluka"], r["season"], r["crop_year"],
+                            r["measure"], r["stage"], r["as_of"]))
+            cur.execute("""INSERT INTO ext.district_crop_stats (crop, state_code, district, taluka, season, crop_year,
+                               measure, value, unit, stage, as_of, source_key, source_url, note, seed_key)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                           ON CONFLICT (seed_key) DO UPDATE SET value=EXCLUDED.value, source_url=EXCLUDED.source_url,
+                               note=EXCLUDED.note, source_key=EXCLUDED.source_key""",
+                        (r["crop"], r["state_code"], r["district"], r["taluka"] or None, r["season"], r["crop_year"],
+                         r["measure"], float(r["value"]), r["unit"], r["stage"], r["as_of"] or None, r["source_key"],
+                         r["source_url"], r["note"] or None, key))
+            n += 1
+    conn.commit()
+    return n
+
+
 def needs_rebuild(conn, sha: str) -> bool:
     with conn.cursor() as cur:
         cur.execute("SELECT sha256 FROM ext.seed_state WHERE name=%s", (NAME,))
@@ -100,7 +120,8 @@ def main():
     from app.pipeline.load import connect
     sha = seeds_sha(X.SEED_DIR)
     with connect(get_settings().database_url) as conn:
-        out = {"seed": X.seed_phase2(conn), "buffer": load_buffer(conn, X.SEED_DIR)}
+        out = {"seed": X.seed_phase2(conn), "buffer": load_buffer(conn, X.SEED_DIR),
+               "district_stats": load_district_stats(conn, X.SEED_DIR)}
         if needs_rebuild(conn, sha):
             out["features_rebuilt"] = build_and_store(conn, "onion", REBUILD_FROM, today_ist())
             mark(conn, sha)

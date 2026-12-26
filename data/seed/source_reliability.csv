@@ -5,3 +5,4 @@ dgft,DGFT notification,official_final,high,same day,Legal instrument,2026-12-26
 press,News report quoting a named official,press_quoting_official,medium,same day,Use only when no PIB release is found,2026-12-26
 press_other,News report without a named official source,press_other,low,same day,Context only; never a model input on its own,2026-12-26
 agri_mind_estimate,Agri Mind calculation,agri_mind_estimate,low,—,Method and inputs stored with each row,2026-12-26
+des_apy,DES district area and production statistics (Ministry of Agriculture),official_final,high,1-2 years,Maharashtra onion only for 2003-04,2026-12-26

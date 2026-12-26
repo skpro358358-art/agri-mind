@@ -49,3 +49,25 @@ def test_seasons_keep_targets_apart_and_label_estimate():
     assert s["target"]["status"] == "announced" and s["target"]["value"] == 200000
     assert s["procured"]["value"] == 121000 and s["procured"]["confidence"] == "medium"
     assert s["left_estimate"]["value"] == 117000 and s["left_estimate"]["status"] == "estimate"
+
+
+def test_production_feature_uses_only_released_estimates():
+    from app.features.build import production_features
+    est = pd.DataFrame([
+        {"crop_year": "2022-23", "release": "final", "release_date": "2024-03-07", "production_lakh_t": "302.08"},
+        {"crop_year": "2023-24", "release": "AE1", "release_date": "2024-03-07", "production_lakh_t": "254.73"},
+        {"crop_year": "2023-24", "release": "AE3", "release_date": None, "production_lakh_t": "242.44"},
+        {"crop_year": "2024-25", "release": "final", "release_date": "2026-03-17", "production_lakh_t": "307.67"}])
+    d = pd.DatetimeIndex(["2024-03-06", "2024-03-07", "2025-01-01", "2026-03-17"])
+    f = production_features(d, est)["prod_estimate_yoy"]
+    assert pd.isna(f.iloc[0])                                   # nothing released yet
+    assert round(f.iloc[1], 3) == round(254.73 / 302.08 - 1, 3)
+    assert round(f.iloc[2], 3) == round(242.44 / 302.08 - 1, 3)  # undated AE3 assumed out by 31 Dec 2024
+    assert round(f.iloc[3], 3) == round(307.67 / 242.44 - 1, 3)
+
+
+def test_district_seed_rows_have_sources_and_stage():
+    with open(SEED / "district_crop_stats.csv", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert rows and all(r["source_url"].startswith("https://") and r["stage"] for r in rows)
+    assert {r["crop_year"] for r in rows if r["source_key"] == "des_apy"} == {"2003-04"}

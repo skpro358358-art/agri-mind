@@ -286,6 +286,40 @@ export function BufferView() {
   );
 }
 
+// Onion figures by district and taluka, as published: the only official district series for Maharashtra is
+// 2003-04 (DES); recent rows are planting progress reported through newspapers. Each row shows its stage and source.
+export function DistrictsView() {
+  const { t } = useSession();
+  const r = useLoad(() => api.onionDistricts("MH"));
+  if (r.loading && !r.data) return <Loading />;
+  if (r.none) return <Card><P>{t("noEstimates")}</P></Card>;
+  if (r.error || !r.data) return <ErrorBox onRetry={r.reload} error={r.error} />;
+  const val = (x: { value: number; unit: string }) =>
+    x.unit === "t" ? t("lakhT", { v: fmt(x.value / 1e5, 2) }) : `${x.value.toLocaleString("en-IN", { maximumFractionDigits: 0 })} ${x.unit}`;
+  return (
+    <>
+      <P muted>{r.data.note}</P>
+      {r.data.districts.map((d) => (
+        <Card key={d.district}>
+          <H2>{d.district}</H2>
+          {d.rows.map((x, i) => (
+            <View key={i} style={s.balRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.balName}>{[x.crop_year, x.taluka, x.season].filter(Boolean).join(" · ")}</Text>
+                <Text style={s.small}>{t(`measure_${x.measure}`)} · {x.stage} · {t(`conf_${x.confidence}`)}
+                  <Text style={{ color: C.green }} onPress={() => Linking.openURL(x.source_url)}> · {t("sourceLink")}</Text>
+                </Text>
+                {x.note ? <Text style={s.small}>{x.note}</Text> : null}
+              </View>
+              <Text style={s.mid}>{val(x)}</Text>
+            </View>
+          ))}
+        </Card>
+      ))}
+    </>
+  );
+}
+
 export function StorageView() {
   const { t } = useSession();
   const c = useLoad(() => api.coldStorage());

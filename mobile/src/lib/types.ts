@@ -265,3 +265,6 @@ export interface BufferSeason {
   loss: BufferFig | null; left_estimate: BufferFig | null;
 }
 export interface GovBuffer { commodity: string; seasons: BufferSeason[]; note: string; source: string }
+
+export interface DistrictStatRow { taluka: string | null; season: string; crop_year: string; measure: "area_final" | "area_planted" | "area_normal" | "production" | "yield"; value: number; unit: string; stage: string; as_of: string | null; source_url: string; note: string | null; confidence: "high" | "medium" | "low" }
+export interface DistrictStats { state: string; districts: { district: string; rows: DistrictStatRow[] }[]; note: string }

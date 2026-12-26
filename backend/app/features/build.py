@@ -253,21 +253,66 @@ def buffer_features(dates: pd.DatetimeIndex, buffer: pd.DataFrame | None) -> pd.
     return f
 
 
+# ------------------------------------------------------------------ production estimates
+# When a release has no published date, assume a late one so the model never sees a figure before it existed:
+# advance estimates by the end of these months of the crop year's second calendar year, finals a year after the AE3.
+ASSUMED_RELEASE = {"AE1": (3, 31), "AE2": (6, 30), "AE3": (12, 31), "final": (18, 30)}
+
+
+def release_dates(est: pd.DataFrame) -> pd.Series:
+    def one(r):
+        if pd.notna(r["release_date"]) and str(r["release_date"]).strip():
+            return pd.Timestamp(r["release_date"])
+        y2 = int(str(r["crop_year"])[:4]) + 1
+        m, d = ASSUMED_RELEASE.get(r["release"], (18, 30))
+        return pd.Timestamp(y2 + (m - 1) // 12, (m - 1) % 12 + 1, d)
+    return est.apply(one, axis=1)
+
+
+def production_features(dates: pd.DatetimeIndex, est: pd.DataFrame | None) -> pd.DataFrame:
+    """prod_estimate_yoy: for the latest crop year with an estimate already released on each date, its latest released
+    all-India production / the previous crop year's latest released figure - 1. NaN when either is not yet known."""
+    f = pd.DataFrame(index=dates, data={"prod_estimate_yoy": np.nan})
+    if est is None or est.empty:
+        return f
+    e = est.copy()
+    e["released"] = release_dates(e)
+    e["y"] = e["crop_year"].str[:4].astype(int)
+    e = e.sort_values("released")
+    vals = []
+    for d in dates:
+        k = e[e["released"] <= d]
+        if k.empty:
+            vals.append(np.nan)
+            continue
+        latest = k.groupby("y").tail(1).set_index("y")["production_lakh_t"].astype(float)
+        y = latest.index.max()
+        vals.append(latest[y] / latest[y - 1] - 1 if (y - 1) in latest.index and latest[y - 1] > 0 else np.nan)
+    f["prod_estimate_yoy"] = vals
+    return f
+
+
 # ------------------------------------------------------------------ assemble
 def build(prices: pd.DataFrame, end: date, events: pd.DataFrame, weather_obs: pd.DataFrame | None = None,
           catchments: dict[int, dict[str, float]] | None = None, weather_fc: pd.DataFrame | None = None,
           trade: pd.DataFrame | None = None, subdiv: str | None = "MH",
-          buffer: pd.DataFrame | None = None) -> pd.DataFrame:
+          buffer: pd.DataFrame | None = None, production: pd.DataFrame | None = None) -> pd.DataFrame:
     """Returns long DataFrame: group_id, feature_date, <features...>."""
     end_ts = pd.Timestamp(end)
     daily = group_daily(prices)
     frames = []
+    prod = None                        # same for every market: computed once over the whole date range
+    if production is not None and not daily.empty:
+        span = pd.date_range(pd.to_datetime(daily["price_date"]).min(), end_ts, freq="D")
+        prod = production_features(span, production)
     for gid, g in daily.groupby("group_id"):
         f = _series_features(g, end_ts)
         dates = f.index
         f = f.join(calendar_features(dates, subdiv)).join(policy_features(dates, events))
         if buffer is not None:
             f = f.join(buffer_features(dates, buffer))
+        if prod is not None:
+            f = f.join(prod.reindex(dates))
         if weather_obs is not None and catchments and gid in catchments:
             f = f.join(weather_features(dates, weather_obs, catchments[gid], weather_fc))
         if trade is not None:

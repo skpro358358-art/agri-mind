@@ -192,6 +192,32 @@ def cold_storage(seed_dir: Path = SEED_DIR) -> dict:
             "source": data[0]["source_url"]}
 
 
+@router.get("/onion/districts")
+def onion_districts(state: str = "MH", conn=Depends(get_conn)):
+    """District and taluka onion figures as published, grouped by district; each row keeps its stage and source.
+    Official district production for Maharashtra exists only for 2003-04 (DES); later rows are planting progress
+    reported by the state Agriculture Department through newspapers (low confidence)."""
+    with conn.cursor() as cur:
+        cur.execute("""SELECT s.district, s.taluka, s.season, s.crop_year, s.measure, s.value::float, s.unit, s.stage,
+                              s.as_of, s.source_url, s.note, r.confidence
+                       FROM ext.district_crop_stats s JOIN ext.source_reliability r ON r.source_key = s.source_key
+                       WHERE s.crop = 'onion' AND s.state_code = %s
+                       ORDER BY s.district, s.crop_year DESC, s.taluka NULLS FIRST, s.season, s.measure""", (state.upper(),))
+        rows = cur.fetchall()
+    if not rows:
+        raise HTTPException(404, "No district figures")
+    out: dict[str, list] = {}
+    for d, t, season, cy, m, v, unit, stage, as_of, url, note, conf in rows:
+        out.setdefault(d, []).append({"taluka": t, "season": season, "crop_year": cy, "measure": m, "value": v,
+                                      "unit": unit, "stage": stage, "as_of": as_of.isoformat() if as_of else None,
+                                      "source_url": url, "note": note, "confidence": conf})
+    order = sorted(out, key=lambda d: (-len(out[d]), d))
+    return {"state": state.upper(), "districts": [{"district": d, "rows": out[d]} for d in order],
+            "note": "Official district onion production for Maharashtra is published only for 2003-04. Recent rows "
+                    "are planting progress (area planted to date) reported by the state Agriculture Department "
+                    "through newspapers, not final estimates."}
+
+
 @router.get("/storage/cold")
 def storage():
     return cold_storage()
