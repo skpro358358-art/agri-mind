@@ -94,7 +94,7 @@ export function BalanceView() {
           {y.lines.map((l) => (
             <View key={l.key} style={[s.balRow, l.key === "other" && s.balTotal]}>
               <View style={{ flex: 1 }}>
-                <Text style={s.balName}>{l.key === "production" ? "" : "− "}{t(`bal_${l.key}`)}</Text>
+                <Text style={s.balName}>{l.key === "production" ? "" : l.key === "other" ? "= " : "− "}{t(`bal_${l.key}`)}</Text>
                 <Text style={[s.small, { color: l.status === "verified" ? C.green : l.status === "residual" ? C.ink : C.warn }]}>
                   {status(l)}
                 </Text>
