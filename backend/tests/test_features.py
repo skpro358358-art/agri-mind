@@ -116,9 +116,13 @@ def test_policy_timeline():
     assert policy_features(pd.DatetimeIndex(["2027-01-15"]), events_df())["buffer_release_active"].iloc[0] == 0
     assert p.loc["2026-12-19", "procurement_price"] == 2125
     assert pd.isna(p.loc["2023-11-15", "procurement_price"])
-    # unreviewed 2019/2020 bans are excluded by default
-    assert policy_features(pd.DatetimeIndex(["2019-12-01"]), events_df())["export_ban"].iloc[0] == 0
-    assert policy_features(pd.DatetimeIndex(["2019-12-01"]), events_df(), include_unreviewed=True)["export_ban"].iloc[0] == 1
+    # 2019 and 2020 bans are verified against the DGFT notifications: on from the ban day to the day before exports resumed
+    b = policy_features(pd.DatetimeIndex(["2019-09-28", "2019-12-01", "2020-03-15", "2020-10-01", "2021-01-01"]), events_df())
+    assert list(b["export_ban"]) == [0, 1, 0, 1, 0]
+    # an unreviewed event is still ignored unless asked for
+    ev = events_df().assign(is_reviewed=False)
+    assert policy_features(pd.DatetimeIndex(["2019-12-01"]), ev)["export_ban"].iloc[0] == 0
+    assert policy_features(pd.DatetimeIndex(["2019-12-01"]), ev, include_unreviewed=True)["export_ban"].iloc[0] == 1
 
 
 def test_calendar_diwali_and_seasons():
