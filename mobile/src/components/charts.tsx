@@ -1,5 +1,5 @@
 import { Text, View } from "react-native";
-import Svg, { Line, Path, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 
 import { bandPath, linePath, scales, toMs, type Frame, type Pt } from "@/lib/chart";
 import { dayMonth, indianGroup } from "@/lib/format";
@@ -27,6 +27,14 @@ export function PriceChart({ points, width, label, lang }: { points: PricePoint[
         ))}
         {s.ticks.map((v) => <Line key={"g" + v} x1={f.pad.left} x2={f.width - f.pad.right} y1={s.y(v)} y2={s.y(v)} stroke={C.line} />)}
         <Path d={linePath(pts, s)} stroke={C.green} strokeWidth={3} fill="none" />
+        {/* few days of history (new markets): a dot per day so a single price is still visible */}
+        {points.length <= 3 ? pts.map((p, i) => p.y == null ? null : (
+          <Circle key={"d" + i} cx={tMax === tMin ? (f.pad.left + f.width - f.pad.right) / 2 : s.x(p.t)} cy={s.y(p.y)} r={6} fill={C.green} />
+        )) : null}
+        {points.length === 1 && pts[0].y != null ? (
+          <SvgText x={(f.pad.left + f.width - f.pad.right) / 2} y={s.y(pts[0].y) - 12} fontSize={15} fontWeight="700"
+                   fill={C.ink} textAnchor="middle">₹{indianGroup(pts[0].y)}</SvgText>
+        ) : null}
         <SvgText x={f.pad.left} y={f.height - 4} fontSize={12} fill={C.muted}>{dayMonth(points[0].date, lang)}</SvgText>
         <SvgText x={f.width - f.pad.right} y={f.height - 4} fontSize={12} fill={C.muted} textAnchor="end">
           {dayMonth(points[points.length - 1].date, lang)}
