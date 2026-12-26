@@ -99,7 +99,7 @@ export function CostsCard() {
       <H2>{t("costsTitle")}</H2>
       {d.usd_inr ? (
         <>
-          <P>{t("usdInr", { r: d.usd_inr.rate.toFixed(2), c: pct(d.usd_inr.change_30d_pct, 1), date: dayMonth(d.usd_inr.date, lang) })}</P>
+          <P>{t("usdInr", { r: d.usd_inr.rate.toFixed(2), c: pct(Math.abs(d.usd_inr.change_30d_pct) < 0.05 ? 0 : d.usd_inr.change_30d_pct, 1), date: dayMonth(d.usd_inr.date, lang) })}</P>
           {d.usd_inr.aed_inr ? <P>{t("aedInr", { r: d.usd_inr.aed_inr.toFixed(2) })}</P> : null}
         </>
       ) : null}

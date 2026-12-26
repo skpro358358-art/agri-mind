@@ -32,8 +32,11 @@ def test_faostat_bulk_wide_and_normalized():
             "100,'356,India,116,'01510,Potatoes,5510,Production,t,56176000,60142000\n")
     rows = parse_bulk_csv(io.StringIO(wide), years={2023})
     assert [(r.area, r.area_m49, r.year, r.production_t) for r in rows] == [("India", "356", 2023, 30208000.0)]
-    norm = "Area,Item Code,Element,Year,Unit,Value,Flag\nWorld,403,Production,2023,t,111000000,E\n"
-    assert [(r.area, r.flag) for r in parse_bulk_csv(io.StringIO(norm))] == [("World", "E")]
+    norm = ("Area Code,Area,Item Code,Element,Year,Unit,Value,Flag\n5000,World,403,Production,2023,t,111000000,E\n"
+            "351,China,403,Production,2023,t,24300000,A\n41,\"China, mainland\",403,Production,2023,t,24200000,A\n"
+            "5815,Low Income Food Deficit Countries,403,Production,2023,t,11200000,A\n223,Türkiye,403,Production,2023,t,2600000,A\n")
+    assert [(r.area, r.flag) for r in parse_bulk_csv(io.StringIO(norm))] == [
+        ("World", "E"), ("China, mainland", "A"), ("Türkiye", "A")]           # no regions, no China total
 
 
 def test_fx_range_and_single_day():

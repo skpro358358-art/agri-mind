@@ -19,6 +19,17 @@ BULK_URLS = [   # tried in order; the server answers 403 for a name it does not 
     "https://bulks-faostat.fao.org/production/Production_Crops_Livestock_E_All_Data_NOFLAG.zip",
 ]
 ONION = 403
+WORLD_CODE = 5000          # FAOSTAT area codes 5000+ are regions and groups (World = 5000)
+CHINA_TOTAL = 351          # "China" = mainland + Hong Kong + Macao + Taiwan; "China, mainland" (41) is kept instead
+
+
+def keep_area(code) -> bool:
+    """Countries and World only: no regions, income groups or the China total (it would double-count)."""
+    try:
+        c = int(str(code).strip("'"))
+    except (TypeError, ValueError):
+        return True                      # no code given: keep (names are filtered again by the API)
+    return c == WORLD_CODE or (c < WORLD_CODE and c != CHINA_TOTAL)
 
 
 @dataclass
@@ -35,6 +46,8 @@ def parse(payload: dict, item_code: int = ONION) -> list[ProductionRow]:
     out = []
     for r in payload.get("data", []):
         if "production" not in str(r.get("Element", "")).lower() or str(r.get("Unit", "")).lower() not in ("t", "tonnes"):
+            continue
+        if not keep_area(r.get("Area Code")):
             continue
         try:
             year = int(r.get("Year"))
@@ -56,6 +69,8 @@ def parse_bulk_csv(lines, item_code: int = ONION, years: set[int] | None = None)
         if str(r.get("Item Code", "")).strip("'") != str(item_code):
             continue
         if "production" not in str(r.get("Element", "")).lower() or str(r.get("Unit", "")).lower() not in ("t", "tonnes"):
+            continue
+        if not keep_area(r.get("Area Code")):
             continue
         m49 = str(r.get("Area Code (M49)") or "").strip("'") or None
         if "Year" in r:
@@ -104,4 +119,4 @@ class FaostatConnector:
             name = next(n for n in z.namelist() if n.endswith(".csv") and "All_Data" in n
                         and not any(x in n for x in ("AreaCodes", "ItemCodes", "Elements", "Flags")))
             with z.open(name) as f:
-                return parse_bulk_csv(io.TextIOWrapper(f, encoding="latin-1"), item_code, years)
+                return parse_bulk_csv(io.TextIOWrapper(f, encoding="utf-8-sig", errors="replace"), item_code, years)

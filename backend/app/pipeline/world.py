@@ -16,7 +16,11 @@ STATE_NAMES_GEONAMES = {"Odisha": "Odisha", "Delhi": "Delhi", "Puducherry": "Pud
 
 
 def load_production(conn, rows) -> int:
+    """Full refresh per item (FAOSTAT revises past years; a filter change must not leave old rows behind)."""
+    if not rows:
+        return 0
     with conn.cursor() as cur:
+        cur.execute("DELETE FROM ext.world_production WHERE item_code = ANY(%s)", (list({r.item_code for r in rows}),))
         cur.executemany("""INSERT INTO ext.world_production (item_code, area, area_m49, year, production_t, flag, fetched_on)
                            VALUES (%s,%s,%s,%s,%s,%s,current_date)
                            ON CONFLICT (item_code, area, year) DO UPDATE SET production_t=EXCLUDED.production_t,
@@ -87,9 +91,10 @@ def main(argv=None):
         if a.cmd == "production":
             from app.connectors.faostat import FaostatConnector
             with conn.cursor() as cur:
-                cur.execute("SELECT max(fetched_on) FROM ext.world_production")
-                last = cur.fetchone()[0]
-            if last and (today_ist() - last).days < 7:
+                cur.execute("""SELECT max(fetched_on), bool_or(area = 'China' OR area LIKE '%%Countries%%'
+                                                          OR area LIKE '%%Ã%%') FROM ext.world_production""")
+                last, stale = cur.fetchone()
+            if last and (today_ist() - last).days < 7 and not stale:
                 print(json.dumps({"skipped": f"fetched on {last}"}))
                 return
             y = today_ist().year
