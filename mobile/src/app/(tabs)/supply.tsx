@@ -4,7 +4,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { CropPicker } from "@/components/CropPicker";
-import { BalanceView, StorageView, WeatherView } from "@/components/SupplyViews";
+import { BalanceView, EwayView, StorageView, WeatherView } from "@/components/SupplyViews";
 import { C, Card, Chip, ErrorBox, H1, H2, Loading, P, Screen, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
 import { HttpError } from "@/lib/cache";
@@ -16,7 +16,7 @@ const fmt = (n: number | null) => (n == null ? "–" : n.toLocaleString("en-IN",
 
 export default function Supply() {
   const { t, crop, lang } = useSession();
-  const [view, setView] = useState<"production" | "weather" | "balance" | "storage">("production");
+  const [view, setView] = useState<"production" | "weather" | "balance" | "storage" | "eway">("production");
   const data = useAsync(() => (view === "production" ? api.supply(crop).then((r) => r.data) : Promise.resolve(null)), [crop, view]);
   const none = data.error instanceof HttpError && data.error.status === 404;
   return (
@@ -27,8 +27,9 @@ export default function Supply() {
         <Chip label={t("viewWeather")} selected={view === "weather"} onPress={() => setView("weather")} />
         <Chip label={t("viewBalance")} selected={view === "balance"} onPress={() => setView("balance")} />
         <Chip label={t("viewStorage")} selected={view === "storage"} onPress={() => setView("storage")} />
+        <Chip label={t("viewEway")} selected={view === "eway"} onPress={() => setView("eway")} />
       </View>
-      {view === "weather" ? <WeatherView /> : view === "balance" ? <BalanceView /> : view === "storage" ? <StorageView /> : (<>
+      {view === "weather" ? <WeatherView /> : view === "balance" ? <BalanceView /> : view === "storage" ? <StorageView /> : view === "eway" ? <EwayView /> : (<>
       <CropPicker />
       {data.loading && !data.data ? <Loading /> : none ? <Card><P>{t("noEstimates")}</P></Card>
         : data.error || !data.data ? <ErrorBox onRetry={data.reload} error={data.error} /> : <Body d={data.data} />}

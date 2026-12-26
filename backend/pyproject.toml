@@ -13,6 +13,7 @@ dependencies = [
   "sqlalchemy>=2.0",
   "psycopg[binary,pool]>=3.1",   # app.core.db uses psycopg_pool
   "PyJWT>=2.8",                   # app.core.security
+  "openpyxl>=3.1",                # GST e-way bill statistics (xlsx)
 ]
 
 [project.optional-dependencies]

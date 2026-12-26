@@ -145,6 +145,8 @@ def export(out: Path, conn, client: TestClient) -> dict:
     e.get("/v1/exports/onion/competitors")                 # 404 (not saved) until Comtrade mirror data arrive
     e.get("/v1/world/onion")
     e.get("/v1/costs")
+    for st in states:
+        e.get("/v1/eway", {"state": st["code"]})          # 404 (not saved) for a state with no e-way bill rows
     e.save("advisor_notes.json", NOTE)
     with conn.cursor() as cur:
         cur.execute("SELECT max(price_date) FROM mkt.market_prices")

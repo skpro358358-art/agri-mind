@@ -235,3 +235,11 @@ export interface Costs {
   diesel: { city: string; rs_per_litre: number; as_of: string; earlier: { rs_per_litre: number; as_of: string } }[];
   freight_rs_per_tonne_km: { average: number; heavy_trailer: number; light_truck: number; study: string };
 }
+
+export interface EwayFlow { bills: number | null; value_rs_cr: number | null; value_change_pct?: number | null }
+export interface EwayMonth { month: string; within?: EwayFlow; outgoing?: EwayFlow; incoming?: EwayFlow }
+export interface Eway {
+  state: string; name: string; months: EwayMonth[];
+  latest: { month: string; within: EwayFlow; outgoing: EwayFlow; incoming: EwayFlow; net_out_rs_cr: number | null };
+  outgoing_rank: number | null; states_ranked: number; source: string;
+}

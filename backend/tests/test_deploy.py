@@ -16,7 +16,7 @@ def test_schedule_order_and_due():
     js = J.schedule(now) + J.crop_jobs(["onion", "tomato"], now)
     names = [j.name for j in J.due(js, now, {})]
     # 21 Dec 2026 is a Monday: the weekly backtests are spread one crop a day from Sunday, so Monday is tomato's
-    assert names == ["backtest:tomato", "world-production", "comtrade-extra", "sarimax:tomato", "fx", "geocode",
+    assert names == ["backtest:tomato", "world-production", "comtrade-extra", "eway", "sarimax:tomato", "fx", "geocode",
                      "weather-forecast", "weather-archive", "features:onion", "features:tomato", "score",
                      "forecast:onion", "forecast:tomato"]
     fc = next(j for j in js if j.name == "forecast:onion")
@@ -57,7 +57,7 @@ def test_migrate_fresh_and_baseline():
                 c.execute(f.read_text())
             c.commit()
             r = M.migrate(c, d, baseline=[f.name for f in M.files(d)[:4]])
-            assert r["ran"] == ["005_phase6.sql", "006_forecast_scores.sql", "007_user_profile.sql", "008_email_login.sql", "009_forecast_probs_history.sql", "010_trade_world.sql"] and r["pending"] == []
+            assert r["ran"] == ["005_phase6.sql", "006_forecast_scores.sql", "007_user_profile.sql", "008_email_login.sql", "009_forecast_probs_history.sql", "010_trade_world.sql", "011_eway_bills.sql"] and r["pending"] == []
             cur = c.execute("SELECT count(*) FROM information_schema.columns WHERE table_name='alert_events' AND column_name='commodity_id'")
             assert cur.fetchone()[0] == 1
     finally:

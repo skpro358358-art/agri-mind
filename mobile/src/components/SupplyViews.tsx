@@ -2,12 +2,15 @@
 // supply-demand balance (each line marked official or estimate), and cold-storage capacity by state.
 import { StyleSheet, Text, View } from "react-native";
 
+import { StatePicker } from "@/components/StatePicker";
 import { C, Card, ErrorBox, H2, Loading, P, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
 import { HttpError } from "@/lib/cache";
 import { dayMonth, pct } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import type { BalanceLine, RainCategory, RainWindow } from "@/lib/types";
+import { monthYear } from "@/lib/format";
+import type { BalanceLine, EwayFlow, RainCategory, RainWindow } from "@/lib/types";
+import { useState } from "react";
 
 const fmt = (n: number | null | undefined, d = 1) => (n == null ? "–" : n.toLocaleString("en-IN", { maximumFractionDigits: d }));
 
@@ -113,6 +116,65 @@ export function BalanceView() {
   );
 }
 
+/** Rs crore as "₹2.86 lakh cr" (100,000 crore = 1 lakh crore) or "₹4,920 cr". */
+const crore = (v: number | null | undefined) =>
+  v == null ? "–" : v >= 1e5 ? `₹${(v / 1e5).toLocaleString("en-IN", { maximumFractionDigits: 2 })} lakh cr`
+    : `₹${Math.round(v).toLocaleString("en-IN")} cr`;
+
+export function EwayView() {
+  const { t, lang } = useSession();
+  const [state, setState] = useState("MH");
+  const r = useAsync(() => api.eway(state).then((x) => x.data), [state]);
+  const none = r.error instanceof HttpError && r.error.status === 404;
+  const d = r.data;
+  const Flow = ({ label, f }: { label: string; f: EwayFlow }) => (
+    <View style={s.balRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={s.balName}>{label}</Text>
+        <Text style={s.small}>{t("ewayBills", { n: (f.bills ?? 0).toLocaleString("en-IN") })}</Text>
+      </View>
+      <View style={{ alignItems: "flex-end" }}>
+        <Text style={s.mid}>{crore(f.value_rs_cr)}</Text>
+        {f.value_change_pct != null ? (
+          <Text style={[s.small, { color: f.value_change_pct >= 0 ? C.up : C.down }]}>{t("ewayVsPrev", { v: pct(f.value_change_pct, 1) })}</Text>
+        ) : null}
+      </View>
+    </View>
+  );
+  const max = Math.max(...(d?.months ?? []).map((m) => m.outgoing?.value_rs_cr ?? 0), 1);
+  return (
+    <>
+      <StatePicker value={state} onChange={setState} />
+      {r.loading && !d ? <Loading /> : none ? <Card><P>{t("noEway")}</P></Card>
+        : r.error || !d ? <ErrorBox onRetry={r.reload} error={r.error} /> : (
+        <>
+          <P muted>{t("ewayIntro", { state: d.name })}</P>
+          <Card>
+            <H2>{monthYear(d.latest.month, lang)}</H2>
+            <Flow label={t("ewayOut")} f={d.latest.outgoing} />
+            <Flow label={t("ewayIn")} f={d.latest.incoming} />
+            <Flow label={t("ewayWithin")} f={d.latest.within} />
+            {d.outgoing_rank ? <P muted>{t("ewayRank", { n: d.outgoing_rank, of: d.states_ranked })}</P> : null}
+          </Card>
+          <Card>
+            <H2>{t("ewayMonthly")}</H2>
+            {d.months.map((m) => (
+              <View key={m.month} style={s.histRow}>
+                <Text style={s.histYear}>{monthYear(m.month, lang)}</Text>
+                <View style={{ flex: 1, height: 16, backgroundColor: C.line, borderRadius: 4 }}>
+                  <View style={{ width: `${(100 * (m.outgoing?.value_rs_cr ?? 0)) / max}%`, height: 16, borderRadius: 4, backgroundColor: C.green }} />
+                </View>
+                <Text style={s.histVal}>{crore(m.outgoing?.value_rs_cr)}</Text>
+              </View>
+            ))}
+          </Card>
+          <P muted>{t("ewaySource", { date: monthYear(d.latest.month, lang) })}</P>
+        </>
+      )}
+    </>
+  );
+}
+
 export function StorageView() {
   const { t } = useSession();
   const c = useLoad(() => api.coldStorage());
@@ -161,4 +223,7 @@ const s = StyleSheet.create({
   balRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderColor: C.line },
   balTotal: { borderBottomWidth: 0, borderTopWidth: 2, borderColor: C.ink },
   balName: { fontSize: 17, color: C.ink },
+  histRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 5 },
+  histYear: { width: 80, fontSize: 15, color: C.ink },
+  histVal: { width: 120, textAlign: "right", fontSize: 15, fontWeight: "700", color: C.ink },
 });
