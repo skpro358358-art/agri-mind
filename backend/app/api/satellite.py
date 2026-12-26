@@ -34,7 +34,12 @@ def district_series(rows) -> dict[date, tuple[float, float]]:
     return {d: (a[0] / a[1], a[1] / a[2]) for d, a in acc.items() if a[1] and a[2]}
 
 
-FLOOD_PP = 3.0             # extra water of 3 percentage points of the land over the usual share is flagged
+# Flag a window only when water is clearly above usual: at least 1 point more of the land AND at least twice the usual
+# share, with 3+ earlier years to compare. The radar mostly sees dams, rivers and ponds; flooded fields under rain are
+# often missed, so this is "surface water", not a flood map.
+FLOOD_PP = 1.0
+FLOOD_RATIO = 2.0
+MIN_YEARS = 3
 
 
 def water_block(rows) -> dict | None:
@@ -62,7 +67,7 @@ def water_block(rows) -> dict | None:
         extra = round(100 * (share - u), 1) if u is not None else None
         return {"from": d.isoformat(), "to": d1.isoformat(), "water_pct": round(100 * share, 1),
                 "usual_pct": round(100 * u, 1) if u is not None else None, "usual_years": n, "extra_pp": extra,
-                "flag": extra is not None and extra >= FLOOD_PP}
+                "flag": extra is not None and n >= MIN_YEARS and extra >= FLOOD_PP and share >= FLOOD_RATIO * u}
     dates = sorted(ser)
     latest = dates[-1]
     recent = [row(d) for d in dates if d >= latest - timedelta(days=180)]
@@ -126,6 +131,7 @@ def satellite(state: str = Query("MH", max_length=3), conn=Depends(get_conn)):
     return {"state": state.upper(), "districts": out, "min_clear_pct": round(100 * MIN_CLEAR),
             "flood_pp": FLOOD_PP,
             "note": "Greenness of all land within about 5 km of each town (crops, trees and grass), not onion alone. "
-                    "Water is the share of the same land that Sentinel-1 radar sees as open water (rivers and dams "
-                    "included, hence the comparison with usual). Not used in price forecasts yet.",
+                    "Surface water is the share of the same land that Sentinel-1 radar sees as open water: mostly dams, "
+                    "rivers and ponds. Flooded fields during rain are often missed, so it is not a flood map. "
+                    "Neither is used in price forecasts yet.",
             "source": "Sentinel-2 L2A and Sentinel-1 GRD via Copernicus Data Space Ecosystem (EU Copernicus programme)"}

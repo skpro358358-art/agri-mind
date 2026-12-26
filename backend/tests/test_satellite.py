@@ -101,7 +101,7 @@ def test_water_block_flags_extra_water_against_usual():
 
     from app.api.satellite import water_block
     rows = []
-    for y, share in ((2023, 0.02), (2024, 0.03), (2025, 0.025)):
+    for y, share in ((2023, 0.02), (2024, 0.03), (2025, 0.025)):     # usual 2.5%; 9% is +6.5 points and 3.6x
         rows.append((D(y, 9, 28), D(y, 10, 8), share, 1000, 1000))
     rows.append((D(2026, 9, 28), D(2026, 10, 8), 0.09, 800, 1000))
     rows.append((D(2026, 10, 8), D(2026, 10, 18), None, 0, 1000))          # no radar pass: ignored
@@ -109,3 +109,26 @@ def test_water_block_flags_extra_water_against_usual():
     assert w["latest"]["from"] == "2026-09-28" and w["latest"]["usual_pct"] == 2.5 and w["latest"]["extra_pp"] == 6.5
     assert w["latest"]["flag"] and len(w["flagged"]) == 1
     assert water_block([(D(2026, 1, 1), D(2026, 1, 11), None, 0, 10)]) is None
+
+
+def test_water_flag_needs_twice_usual_and_three_years():
+    from datetime import date as D
+
+    from app.api.satellite import water_block
+    base = [(D(y, 1, 1), D(y, 1, 11), 0.02, 100, 100) for y in (2023, 2024, 2025)]
+    assert not water_block(base + [(D(2026, 1, 1), D(2026, 1, 11), 0.035, 100, 100)])["latest"]["flag"]   # +1.5 but 1.75x
+    assert water_block(base + [(D(2026, 1, 1), D(2026, 1, 11), 0.045, 100, 100)])["latest"]["flag"]
+    two = base[1:] + [(D(2026, 1, 1), D(2026, 1, 11), 0.09, 100, 100)]
+    assert not water_block(two)["latest"]["flag"]                                                       # only 2 years
+
+
+def test_plan_fills_this_year_before_refresh_window():
+    from datetime import datetime, timezone
+
+    from app.pipeline import satellite as P
+    now = datetime(2026, 12, 26, 12, tzinfo=timezone.utc)
+    pts = [(1, "p1", 20.0, 74.0)]
+    full = {1: set(range(2019, 2027))}
+    todo = P.plan(pts, full, {1: now}, date(2026, 12, 26), now, {1: date(2026, 11, 7)})
+    assert todo == [(1, 20.0, 74.0, date(2026, 1, 1), date(2026, 11, 6))]
+    assert P.plan(pts, full, {1: now}, date(2026, 12, 26), now, {1: date(2026, 1, 1)}) == []

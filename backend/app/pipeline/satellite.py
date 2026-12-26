@@ -51,27 +51,35 @@ def load(conn, point_id: int, rows, product: str = "ndvi") -> int:
     return len(rows)
 
 
-def plan(points, have_years: dict, last_fetch: dict, end: date, now: datetime) -> list[tuple]:
-    """Requests to make this run for one product: (point_id, lat, lon, start, end). History years missing for a point
-    come first (capped at HISTORY_PER_RUN); then a refresh of the last REFRESH_DAYS for points not fetched recently."""
+def plan(points, have_years: dict, last_fetch: dict, end: date, now: datetime, first_this_year: dict | None = None
+         ) -> list[tuple]:
+    """Requests to make this run for one product: (point_id, lat, lon, start, end). History missing for a point comes
+    first (capped at HISTORY_PER_RUN): whole earlier years, and this year from 1 January up to the refresh window when
+    the point has nothing that early; then a refresh of the last REFRESH_DAYS for points not fetched recently."""
+    first_this_year = first_this_year or {}
     hist, fresh = [], []
+    refresh_from = max(date(end.year, 1, 1), grid_start(end - timedelta(days=REFRESH_DAYS)))
     for pid, _name, lat, lon in points:
         years = have_years.get(pid, set())
         for y in range(HISTORY_FROM.year, end.year):
             if y not in years:
                 hist.append((pid, lat, lon, date(y, 1, 1), date(y, 12, 31)))
+        f = first_this_year.get(pid)
+        if refresh_from > date(end.year, 1, 1) and (f is None or f > date(end.year, 1, 1)):
+            hist.append((pid, lat, lon, date(end.year, 1, 1), refresh_from - timedelta(days=1)))
         lf = last_fetch.get(pid)
         if lf is None or now - lf >= timedelta(hours=REFRESH_HOURS):
-            fresh.append((pid, lat, lon, max(date(end.year, 1, 1), grid_start(end - timedelta(days=REFRESH_DAYS))), end))
+            fresh.append((pid, lat, lon, refresh_from, end))
     return hist[:HISTORY_PER_RUN] + fresh
 
 
 def _state(conn, table: str):
     with conn.cursor() as cur:
-        cur.execute(f"SELECT point_id, array_agg(DISTINCT extract(year FROM date_from)::int), max(fetched_at) FROM {table} "
+        cur.execute(f"SELECT point_id, array_agg(DISTINCT extract(year FROM date_from)::int), max(fetched_at), "
+                    f"min(date_from) FILTER (WHERE date_from >= date_trunc('year', current_date)) FROM {table} "
                     "GROUP BY point_id")
         rows = cur.fetchall()
-    return {r[0]: set(r[1]) for r in rows}, {r[0]: r[2] for r in rows}
+    return {r[0]: set(r[1]) for r in rows}, {r[0]: r[2] for r in rows}, {r[0]: r[3] for r in rows}
 
 
 def main(argv=None):
@@ -92,8 +100,8 @@ def main(argv=None):
             cur.execute("SELECT id, name, latitude, longitude FROM ext.weather_points ORDER BY id")
             points = [(r[0], r[1], float(r[2]), float(r[3])) for r in cur.fetchall()]
         for product, table in PRODUCTS.items():
-            have, last = _state(conn, table)
-            todo = plan(points, have, last, end, now)
+            have, last, first = _state(conn, table)
+            todo = plan(points, have, last, end, now, first)
             fetch = sc.ndvi if product == "ndvi" else sc.water
             res = {"requests": 0, "rows": 0, "failed": 0}
             for pid, lat, lon, s, e in todo:
