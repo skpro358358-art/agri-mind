@@ -42,7 +42,7 @@ export function PriceChart({ points, width, label, lang }: { points: PricePoint[
   );
 }
 
-/** Last actual prices plus the forecast fan: P10–P90 band and P50 line at 7/14/28 days. */
+/** Last actual prices plus the forecast fan: P10–P90 band and P50 line at each forecast horizon. */
 export function FanChart({ history, forecast, issueDate, width, legend, lang }: {
   history: PricePoint[]; forecast: ForecastItem[]; issueDate: string; width: number; legend: string; lang: Lang;
 }) {
@@ -58,7 +58,7 @@ export function FanChart({ history, forecast, issueDate, width, legend, lang }: 
   const hi: Pt[] = [{ t: t0, y: last }, ...fc.map((x) => ({ t: at(x.horizon_days), y: x.p90 }))];
   const all = [...act, ...lo, ...hi].map((p) => p.y ?? NaN);
   const tMin = act[0]?.t ?? t0;
-  const tMax = at(fc.at(-1)?.horizon_days ?? 28);
+  const tMax = at(fc.at(-1)?.horizon_days ?? 30);
   const s = scales(all, tMin, tMax, f);
   return (
     <View>
@@ -73,7 +73,7 @@ export function FanChart({ history, forecast, issueDate, width, legend, lang }: 
         <Line x1={s.x(t0)} x2={s.x(t0)} y1={f.pad.top} y2={f.height - f.pad.bottom} stroke={C.muted} strokeDasharray="3,4" />
         <SvgText x={s.x(t0)} y={f.height - 4} fontSize={12} fill={C.muted} textAnchor="middle">{dayMonth(issueDate, lang)}</SvgText>
         <SvgText x={f.width - f.pad.right} y={f.height - 4} fontSize={12} fill={C.muted} textAnchor="end">
-          +{fc.at(-1)?.horizon_days ?? 28}
+          +{fc.at(-1)?.horizon_days ?? 30}
         </SvgText>
       </Svg>
       <Text style={{ fontSize: 14, color: C.muted }}>{legend}</Text>

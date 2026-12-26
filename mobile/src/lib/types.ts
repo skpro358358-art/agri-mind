@@ -44,6 +44,8 @@ export interface ForecastItem {
   drivers: Driver[];
   model: string;
   summary?: string | null;
+  prob_up?: number | null;
+  prob_down?: number | null;
 }
 export interface Forecast {
   issue_date: string;
@@ -186,4 +188,20 @@ export interface DubaiOutlook {
   estimates: DubaiEstimate[];
   volume_forecast: { month: string; p50_t: number }[];
   lasalgaon_forecast: { target_date: string; p50: number } | null;
+}
+
+export interface CompareRow {
+  market_id: number; market: string; names: Record<string, string>; district: string | null; price_date: string;
+  modal_rs_qtl: number; change_7d_pct: number | null; arrivals_7d_t: number | null; vs_median_pct: number;
+  source: string; low_volume: boolean;
+}
+export interface MarketCompare { commodity: string; state: string; as_of: string; median_rs_qtl: number; fresh_days: number; markets: CompareRow[] }
+export interface AccuracyRow {
+  horizon: number; n: number; MAPE: number | null; MAPE_no_change: number | null; WAPE?: number | null; RMSE?: number | null;
+  coverage_80: number | null; direction_acc: number | null;
+}
+export interface Accuracy {
+  commodity: string; as_of: string; days: number;
+  live: { scored: number; by_horizon: AccuracyRow[]; by_market: (AccuracyRow & { market_id: number; market: string })[] };
+  backtest: { updated: string; by_horizon: (AccuracyRow & { champion: string })[] } | null;
 }

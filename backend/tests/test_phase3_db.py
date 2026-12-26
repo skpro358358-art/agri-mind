@@ -29,7 +29,7 @@ def test_forecasts_roundtrip(tmp_path):
         prices, wx, catch = generate(ev, start=date(2022, 1, 1), end=date(2024, 12, 31), groups=groups)
         df = add_targets(build(prices, date(2024, 12, 31), ev, wx, catch), prices)
         champs = pd.DataFrame([{"target": t, "horizon": h, "champion": "lightgbm"}
-                               for t in ("price", "arrival") for h in (1, 7, 14, 28)])
+                               for t in ("price", "arrival") for h in (1, 7, 15, 30)])
         ts = train(df, champs, FAST)
         names = {ids["Lasalgaon"]: {"en": "Lasalgaon", "mr": "लासलगाव", "hi": "लासलगाव"},
                  ids["Solapur"]: {"en": "Solapur", "mr": "सोलापूर", "hi": "सोलापुर"}}
@@ -38,6 +38,9 @@ def test_forecasts_roundtrip(tmp_path):
         vids = register(conn, ts, pd.DataFrame(), "onion")
         assert write_forecasts(conn, fc, "onion", vids, is_synthetic=True) == 16
         assert write_forecasts(conn, fc, "onion", vids, is_synthetic=True) == 16          # upsert, no duplicates
+        with conn.cursor() as cur:                     # the replaced day's forecasts were archived, not lost
+            cur.execute("SELECT count(*) FROM ml.forecast_archive")
+            assert cur.fetchone()[0] == 16
         with conn.cursor() as cur:
             cur.execute("""SELECT count(*), bool_and(is_synthetic), bool_and(p10 <= p50 AND p50 <= p90)
                            FROM ml.forecasts""")

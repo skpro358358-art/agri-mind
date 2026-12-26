@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
-from app.api import admin, advisor, auth, exports, me, public, supply
+from app.api import accuracy, admin, advisor, auth, compare, exports, me, public, supply
 from app.api.deps import client_ip
 from app.core.config import get_settings
 from app.core.ratelimit import limiter
@@ -45,5 +45,5 @@ def health() -> dict:
     return {"status": "ok", "env": s.env, "synthetic_data_allowed": s.allow_synthetic_data}
 
 
-for r in (auth.router, public.router, me.router, advisor.router, exports.router, supply.router, admin.router):
+for r in (auth.router, public.router, me.router, advisor.router, exports.router, supply.router, accuracy.router, compare.router, admin.router):
     app.include_router(r)

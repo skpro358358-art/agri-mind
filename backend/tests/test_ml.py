@@ -36,13 +36,13 @@ def test_targets_match_future_actuals(data):
     df, _ = data
     r = df.dropna(subset=["y_price_7"]).iloc[500]
     assert r["y_price_7"] == pytest.approx(np.log(r["actual_price_7"] / r["modal_last"]))
-    assert df[df.feature_date == df.feature_date.max()]["y_price_28"].isna().all()   # no future -> no target
+    assert df[df.feature_date == df.feature_date.max()]["y_price_30"].isna().all()   # no future -> no target
 
 
 def test_split_never_trains_on_future_targets(data):
     df, _ = data
     o = pd.Timestamp("2024-03-01")
-    for h in (1, 7, 28):
+    for h in (1, 7, 30):
         tr, te = split(df, o, h, 30, f"y_price_{h}")
         assert (tr["feature_date"] + pd.Timedelta(days=h)).max() < o
         assert te["feature_date"].min() >= o
@@ -51,26 +51,28 @@ def test_split_never_trains_on_future_targets(data):
 @pytest.fixture(scope="module")
 def bt(data):
     df, _ = data
-    pred = run_backtest(df, BacktestConfig("2024-03-01", "2024-07-01", step_days=120, horizons=(7, 28)), FAST)
+    pred = run_backtest(df, BacktestConfig("2024-03-01", "2024-07-01", step_days=120, horizons=(7, 30)), FAST)
     return metrics(pred)
 
 
 def test_backtest_metrics_and_calibration(bt):
-    assert set(bt["model"]) == {"persistence", "seasonal_naive", "lightgbm"}
+    assert set(bt["model"]) == {"persistence", "seasonal_naive", "lightgbm", "xgboost", "catboost", "ensemble"}
+    assert set(bt[bt.target == "arrival"]["model"]) == {"persistence", "seasonal_naive", "lightgbm"}   # challengers: price only
+    assert {"RMSE", "WAPE"} <= set(bt.columns)
     lgb_rows = bt[bt.model == "lightgbm"]
     assert lgb_rows["coverage_80"].between(60, 97).all()          # conformal calibration keeps bands honest
     skill = compare(bt)
-    assert skill[(skill.target == "arrival") & (skill.horizon == 28)]["pinball_skill_%"].iloc[0] > 0
+    assert skill[(skill.target == "arrival") & (skill.horizon == 30)]["pinball_skill_%"].iloc[0] > 0
 
 
 def test_champion_prefers_simpler_unless_clearly_better():
     m = pd.DataFrame([
         {"target": "price", "horizon": 1, "model": "persistence", "pinball": 11.45, "coverage_80": 80, "direction_acc": 75},
         {"target": "price", "horizon": 1, "model": "lightgbm", "pinball": 11.42, "coverage_80": 80, "direction_acc": 76},
-        {"target": "price", "horizon": 28, "model": "persistence", "pinball": 73.0, "coverage_80": 77, "direction_acc": 16},
-        {"target": "price", "horizon": 28, "model": "lightgbm", "pinball": 64.0, "coverage_80": 81, "direction_acc": 57}])
+        {"target": "price", "horizon": 30, "model": "persistence", "pinball": 73.0, "coverage_80": 77, "direction_acc": 16},
+        {"target": "price", "horizon": 30, "model": "lightgbm", "pinball": 64.0, "coverage_80": 81, "direction_acc": 57}])
     ch = champion.select(m).set_index("horizon")["champion"]
-    assert ch[1] == "persistence" and ch[28] == "lightgbm"
+    assert ch[1] == "persistence" and ch[30] == "lightgbm"
 
 
 def test_champion_selection(bt):
@@ -84,11 +86,11 @@ def test_champion_selection(bt):
 
 
 def test_shap_recovers_planted_rain_effect(data):
-    """The generator raises prices 2-6 weeks after heavy rain; the 28-day model should lean on weather."""
+    """The generator raises prices 2-6 weeks after heavy rain; the 30-day model should lean on weather."""
     df, _ = data
     feats = [c for c in feature_columns(df) if not c.startswith("seasonal_")] + ["group_id"]
-    tr = df.dropna(subset=["y_price_28"])
-    m = LGBMQuantile(feats, FAST).fit(tr, tr["y_price_28"])
+    tr = df.dropna(subset=["y_price_30"])
+    m = LGBMQuantile(feats, FAST).fit(tr, tr["y_price_30"])
     contrib = m.contributions(tr)
     np.testing.assert_allclose(contrib.sum(axis=1), m.models[0.5].predict(m._X(tr)), atol=1e-6)  # SHAP adds up
     by_group = contrib.drop(columns="_bias").abs().mean().groupby(group_of).sum()

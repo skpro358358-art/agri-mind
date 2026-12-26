@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 330          # Sundays: weekly backtest of every crop with all challenger models
     services:
       db:
         image: postgres:16
@@ -61,7 +61,10 @@ jobs:
             cp data/bootstrap/agrimind-public.dump state/
           fi
           pg_restore --no-owner --no-privileges -h localhost -U postgres -d agrimind state/agrimind-public.dump || true
-          [ -f state/reports.tar.gz ] && tar -xzf state/reports.tar.gz
+          if [ -f state/reports.tar.gz ]; then
+            mkdir -p state/saved && tar -xzf state/reports.tar.gz -C state/saved
+            python deploy/merge_reports.py state/saved/reports reports
+          fi
           n=$(psql -h localhost -U postgres -d agrimind -tAc "select count(*) from mkt.market_prices")
           echo "price rows: $n"
           test "$n" -gt 100000

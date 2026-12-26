@@ -28,8 +28,8 @@ def brief(**kw):
                   forecasts={7: {"p10": 1800, "p50": 2050, "p90": 2300, "direction": "UP", "confidence": 0.72,
                                  "low_confidence": False, "drivers": [{"key": "arrivals", "impact_pct": 4.2},
                                                                       {"key": "weather", "impact_pct": 3.1}]},
-                             14: {"p10": 1800, "p50": 2100, "p90": 2400, "direction": "UP", "confidence": 0.65, "low_confidence": False, "drivers": []},
-                             28: {"p10": 1700, "p50": 2200, "p90": 2600, "direction": "UP", "confidence": 0.61, "low_confidence": False, "drivers": []}},
+                             15: {"p10": 1800, "p50": 2100, "p90": 2400, "direction": "UP", "confidence": 0.65, "low_confidence": False, "drivers": []},
+                             30: {"p10": 1700, "p50": 2200, "p90": 2600, "direction": "UP", "confidence": 0.61, "low_confidence": False, "drivers": []}},
                   alert={"text": {"en": "Heavy rain forecast in growing areas (80 mm, next 7 days)"}})
     for k, v in kw.items():
         setattr(b, k, v)
@@ -41,7 +41,7 @@ def test_brief_matches_spec_format_en():
     assert r["title"] == "Agri Mind | Onion – Lasalgaon | 20 Dec"
     lines = r["body"].split("\n")
     assert lines[0] == "Today: ₹1,928/qtl (-4.4%) | Arrival: 24,712 qtl"
-    assert lines[1] == "Forecast: 7d ₹2,050 | 14d ₹2,100 | 28d ₹2,200 (Trend: Up, confidence 72%)"
+    assert lines[1] == "Forecast: 7d ₹2,050 | 15d ₹2,100 | 30d ₹2,200 (Trend: Up, confidence 72%)"
     assert lines[2] == "Key drivers: Arrivals (+4%), Rain & weather in growing areas (+3%)"
     assert lines[3].startswith("Alert: Heavy rain")
     assert "Signal: holding may pay" in lines[4] and "(info only, not advice)" in lines[4]
@@ -72,10 +72,10 @@ def test_brief_labels_synthetic_low_confidence_and_missing():
 def test_signal_rules():
     assert signal(brief()) == "HOLD"
     b = brief()
-    for h in (14, 28):
+    for h in (15, 30):
         b.forecasts[h].update(p50=1700, direction="DOWN", confidence=0.7)
     assert signal(b) == "SELL"
-    b.forecasts[14]["confidence"] = b.forecasts[28]["confidence"] = 0.4
+    b.forecasts[15]["confidence"] = b.forecasts[30]["confidence"] = 0.4
     assert signal(b) == "NONE"                                      # not confident enough to say anything
 
 

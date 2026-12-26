@@ -19,6 +19,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="market/[id]" options={{ headerShown: true, title: "" }} />
           <Stack.Screen name="exports/[iso3]" options={{ headerShown: true, title: "" }} />
+          <Stack.Screen name="accuracy" options={{ headerShown: true, title: "" }} />
         </Stack>
       </SessionProvider>
     </SafeAreaProvider>

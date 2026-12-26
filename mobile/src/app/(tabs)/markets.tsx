@@ -2,17 +2,24 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 
-import { C, Card, ErrorBox, H1, Loading, Screen, useAsync } from "@/components/ui";
+import { Compare } from "@/components/Compare";
+import { C, Card, Chip, ErrorBox, H1, Loading, Screen, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
 import { marketName, useSession } from "@/lib/session";
 
 export default function Markets() {
   const { t, lang } = useSession();
   const [q, setQ] = useState("");
-  const list = useAsync(() => api.markets(q).then((r) => r.data), [q]);
+  const [view, setView] = useState<"list" | "compare">("compare");
+  const list = useAsync(() => (view === "list" ? api.markets(q).then((r) => r.data) : Promise.resolve(null)), [q, view]);
   return (
     <Screen>
       <H1>{t("markets")}</H1>
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+        <Chip label={t("comparePrices")} selected={view === "compare"} onPress={() => setView("compare")} />
+        <Chip label={t("allMarkets")} selected={view === "list"} onPress={() => setView("list")} />
+      </View>
+      {view === "compare" ? <Compare /> : (<>
       <TextInput value={q} onChangeText={setQ} placeholder={t("searchMarket")} accessibilityLabel={t("searchMarket")}
         style={{ fontSize: 18, borderWidth: 2, borderColor: C.line, borderRadius: 12, padding: 14, backgroundColor: "#fff" }} />
       {list.loading && !list.data ? <Loading /> : list.error ? <ErrorBox onRetry={list.reload} error={list.error} /> : (list.data ?? []).map((m) => (
@@ -26,6 +33,7 @@ export default function Markets() {
           </Text>
         </Card>
       ))}
+      </>)}
     </Screen>
   );
 }

@@ -1,12 +1,12 @@
 // Market detail: price & arrival history (1M / 1Y / 10Y), forecast fan chart, drivers, summary.
-import { Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 
 import { FanChart, PriceChart } from "@/components/charts";
 import { Banner, BigButton, C, Card, Chip, DIR_COLOR, ErrorBox, H2, Loading, P, Screen, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
-import { DIRECTION_ARROW, rupees, toggleSubscription } from "@/lib/format";
+import { dayMonth, DIRECTION_ARROW, rupees, toggleSubscription } from "@/lib/format";
 import type { Key } from "@/lib/i18n";
 import { marketName, useSession } from "@/lib/session";
 import type { Range } from "@/lib/types";
@@ -64,12 +64,15 @@ export default function MarketDetail() {
             {prices.data?.offline ? <Banner text={t("offline", { time: new Date(prices.data.savedAt).toLocaleString() })} /> : null}
             <PriceChart points={p.points} width={chartW} label={t("priceHistory")} lang={lang} />
             <P muted>{t("arrivals")} ▮ · {t("mainYardMissing")}</P>
+            <P muted>{t("sourceLine", { src: "MSAMB, Agmarknet (data.gov.in)", date: p.points.length ? dayMonth(p.points[p.points.length - 1].date, lang) : "–" })}</P>
             {p.is_synthetic ? <Banner tone="sample" text={t("sampleData")} /> : null}
           </>
         )}
       </Card>
       <Card>
         <H2>{t("forecastTitle")}</H2>
+        <Text onPress={() => router.push("/accuracy")} accessibilityRole="link"
+          style={{ fontSize: 17, color: C.green, fontWeight: "700", textDecorationLine: "underline" }}>{t("accuracyLink")}</Text>
         {fc.loading && !fc.data ? <Loading /> : !f ? <P muted>{t("noForecast")}</P> : (
           <>
             {p ? <FanChart history={p.points} forecast={f.price} issueDate={f.issue_date} width={chartW} legend={t("chartLegend")} lang={lang} /> : null}
@@ -82,6 +85,10 @@ export default function MarketDetail() {
                 <Text style={{ fontSize: 18, fontWeight: "700", color: DIR_COLOR[x.direction] }}>
                   {DIRECTION_ARROW[x.direction]} {t(`dir_${x.direction}` as Key)} · {t("confidence", { n: Math.round(x.confidence * 100) })}
                 </Text>
+                {x.prob_up != null && x.prob_down != null ? (
+                  <P>{t("chanceRiseFall", { up: Math.round(x.prob_up * 100), down: Math.round(x.prob_down * 100) })}</P>
+                ) : null}
+                {x.horizon_days >= 60 ? <P muted>{t("longRangeNote")}</P> : null}
                 {x.low_confidence ? <Banner text={t("lowConfidence")} /> : null}
                 {x.drivers.length ? (
                   <View style={{ gap: 4 }}>

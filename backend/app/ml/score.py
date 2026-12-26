@@ -164,6 +164,34 @@ def _b(v):
     return None if v is None or (isinstance(v, float) and np.isnan(v)) else bool(v)
 
 
+def _level_errors(g: pd.DataFrame) -> dict:
+    """RMSE (Rs/qtl) and WAPE (% of total actual) where actual and P50 levels are present."""
+    if not {"actual", "p50"} <= set(g.columns):
+        return {}
+    a, p = pd.to_numeric(g["actual"], errors="coerce"), pd.to_numeric(g["p50"], errors="coerce")
+    ok = a.notna() & p.notna() & (a > 0)
+    if not ok.any():
+        return {}
+    e = (a[ok] - p[ok]).abs()
+    return {"RMSE": round(float(np.sqrt((e ** 2).mean()))), "WAPE": round(100 * float(e.sum() / a[ok].sum()), 1)}
+
+
+def by_market(s: pd.DataFrame, names: dict[int, str], min_n: int = 5) -> list[dict]:
+    """Accuracy per market and horizon (price only) for the public accuracy page."""
+    s = s[(s["status"] == "SCORED") & (s["target"] == "price")]
+    out = []
+    for (mid, h), g in s.groupby(["market_id", "horizon"]):
+        if len(g) < min_n:
+            continue
+        hit = g["direction_hit"].dropna().astype(float)
+        out.append({"market_id": int(mid), "market": names.get(int(mid), str(mid)), "horizon": int(h), "n": len(g),
+                    "MAPE": round(100 * g["abs_pct_error"].mean(), 1),
+                    "MAPE_no_change": round(100 * g["naive_abs_pct_error"].mean(), 1),
+                    "coverage_80": round(100 * g["in_band"].astype(float).mean(), 1),
+                    "direction_acc": round(100 * hit.mean(), 1) if len(hit) else None, **_level_errors(g)})
+    return sorted(out, key=lambda r: (r["horizon"], r["market"]))
+
+
 def summarise(s: pd.DataFrame) -> dict:
     """Accuracy by target x horizon from scored rows (columns as in score_frame / ml.forecast_scores)."""
     s = s[s["status"] == "SCORED"]
@@ -172,6 +200,7 @@ def summarise(s: pd.DataFrame) -> dict:
         hit = g["direction_hit"].dropna().astype(float)
         row = {"target": t, "horizon": int(h), "n": len(g), "issue_dates": int(g["issue_date"].nunique()),
                "MAPE": round(100 * g["abs_pct_error"].mean(), 1),
+               **_level_errors(g),
                "MAPE_no_change": round(100 * g["naive_abs_pct_error"].mean(), 1) if "naive_abs_pct_error" in g else None,
                "coverage_80": round(100 * g["in_band"].astype(float).mean(), 1),
                "direction_acc": round(100 * hit.mean(), 1) if len(hit) else None,
@@ -186,7 +215,7 @@ def report(conn, days: int = 90, as_of: date | None = None) -> dict:
     as_of = as_of or today_ist()
     with conn.cursor() as cur:
         cur.execute("""SELECT s.issue_date, s.horizon_days AS horizon, lower(s.target) AS target, s.status, s.confidence,
-                              s.abs_pct_error, s.in_band, s.direction_hit,
+                              s.abs_pct_error, s.in_band, s.direction_hit, s.market_id, s.actual, s.p50,
                               abs(s.base_value - s.actual) / NULLIF(s.actual, 0) AS naive_abs_pct_error, c.code
                        FROM ml.forecast_scores s JOIN ref.commodities c ON c.id = s.commodity_id
                        WHERE s.target_date >= %s""", (as_of - timedelta(days=days),))

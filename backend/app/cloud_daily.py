@@ -30,7 +30,7 @@ def todays_jobs(now: datetime, crops: list[str]) -> list[Job]:
     base = {j.name: j for j in schedule(now) if j.name not in SKIP and today(j)}
     ordered = [base.pop(n) for n in FIRST if n in base] + list(base.values())
     per_crop = [j for j in crop_jobs(crops, now) if today(j)]
-    rank = {"features": 0, "backtest": 1, "forecast": 2}
+    rank = {"features": 0, "backtest": 1, "sarimax": 2, "forecast": 3}
     per_crop.sort(key=lambda j: (crops.index(j.name.split(":")[1]), rank[j.name.split(":")[0]]))
     return ordered + per_crop
 
@@ -51,6 +51,9 @@ def main(argv=None):
     from app.jobs import _active_crops
     now = datetime.now(IST)
     results = [run(["app.core.migrate"], "migrate")]
+    root = Path(__file__).resolve().parents[2]
+    for f in sorted((root / "data" / "bootstrap").glob("prices-*.csv*")):     # one-time history files; loaded once
+        results.append(run(["app.pipeline.import_prices", str(f)], f"import:{f.name}"))
     crops = _active_crops()
     for j in todays_jobs(now, crops):
         results.append(run(list(j.cmd), j.name))

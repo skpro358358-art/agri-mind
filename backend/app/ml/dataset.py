@@ -13,7 +13,8 @@ import pandas as pd
 
 from app.features.build import group_daily
 
-HORIZONS = (1, 7, 14, 28)
+HORIZONS = (1, 3, 7, 15, 30, 60, 90)
+ARRIVAL_HORIZONS = (1, 3, 7, 15, 30)      # arrivals beyond a month are not shown; not worth the training time
 TARGETS = ("price", "arrival")
 NON_FEATURES = {"feature_date", "group_id"}
 
@@ -44,6 +45,10 @@ def add_targets(features: pd.DataFrame, prices: pd.DataFrame, horizons=HORIZONS)
         f[f"actual_price_{h}"] = fut["modal_f"].values
         f[f"actual_arrival_{h}"] = fut["arrival_f"].values
     return f
+
+
+def horizons_for(target: str, horizons=HORIZONS) -> tuple:
+    return tuple(h for h in horizons if target == "price" or h in ARRIVAL_HORIZONS)
 
 
 def feature_columns(df: pd.DataFrame) -> list[str]:

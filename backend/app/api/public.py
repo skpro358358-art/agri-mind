@@ -128,7 +128,8 @@ def forecast(market_id: int, commodity: str = "onion", lang: str = "en", conn=De
     with conn.cursor() as cur:
         cid = _commodity_id(cur, commodity)
         cur.execute("""SELECT issue_date, target_date, horizon_days, target, p10::float, p50::float, p90::float,
-                              direction, confidence, low_confidence, drivers, summary, model_name, is_synthetic
+                              direction, confidence, low_confidence, drivers, summary, model_name, is_synthetic,
+                              prob_up, prob_down
                        FROM ml.forecasts WHERE market_id=%s AND commodity_id=%s AND level='MARKET'
                          AND issue_date = (SELECT max(issue_date) FROM ml.forecasts WHERE market_id=%s AND commodity_id=%s)
                          AND issue_date > %s - %s
@@ -141,7 +142,9 @@ def forecast(market_id: int, commodity: str = "onion", lang: str = "en", conn=De
     for r in rows:
         item = {"horizon_days": r[2], "target_date": r[1].isoformat(), "p10": round(r[4]), "p50": round(r[5]),
                 "p90": round(r[6]), "direction": r[7], "confidence": round(float(r[8]), 2), "low_confidence": r[9],
-                "drivers": r[10] or [], "model": r[12]}
+                "drivers": r[10] or [], "model": r[12],
+                "prob_up": round(float(r[14]), 2) if r[14] is not None else None,
+                "prob_down": round(float(r[15]), 2) if r[15] is not None else None}
         if r[3] == "PRICE":
             item["summary"] = (r[11] or {}).get(lang)
         out[r[3].lower()].append(item)

@@ -11,12 +11,13 @@ import numpy as np
 import pandas as pd
 
 from app.core.lang import LANGS
-from app.ml.dataset import HORIZONS, TARGETS, base_value, feature_columns, to_level
+from app.ml.dataset import HORIZONS, TARGETS, base_value, feature_columns, horizons_for, to_level
 from app.ml.direction import LOW_CONFIDENCE, direction
-from app.ml.evaluate import add_seasonal_baseline
+from app.ml.evaluate import add_seasonal_baseline, cal_window
 from app.ml.explain import drivers, summary
-from app.ml.models import LGBMQuantile, Persistence, SeasonalNaive
+from app.ml.models import make
 from app.ml.reliability import apply as apply_reliability
+from app.ml.reliability import apply_probs
 
 MIN_TRAIN_ROWS = 200
 
@@ -36,7 +37,7 @@ def train(df: pd.DataFrame, champions: pd.DataFrame | None = None, lgb_params: d
     champ = {(r.target, r.horizon): r.champion for r in champions.itertuples()} if champions is not None else {}
     ts = TrainedSet(features=feats, trained_until=df["feature_date"].max())
     for t in targets:
-        for h in horizons:
+        for h in horizons_for(t, horizons):
             y = df[f"y_{t}_{h}"]
             if champions is not None and (t, h) not in champ:
                 continue        # no backtest result (e.g. no arrival history yet): no model, no forecast
@@ -44,8 +45,7 @@ def train(df: pd.DataFrame, champions: pd.DataFrame | None = None, lgb_params: d
                 continue
             X = df.assign(seasonal_y=df[f"seasonal_{t}_{h}"])
             name = champ.get((t, h), "lightgbm")
-            m = {"persistence": Persistence(), "seasonal_naive": SeasonalNaive()}.get(name) or \
-                LGBMQuantile(feats, lgb_params, cal_days=cal_days)
+            m = make(name, feats, cal_window(cal_days, h), lgb_params)
             ts.models[(t, h)] = m.fit(X, y)
             ts.champions[(t, h)] = m.name
     return ts
@@ -61,7 +61,12 @@ def predict_latest(ts: TrainedSet, df: pd.DataFrame, market_names: dict[int, dic
         X = latest.assign(seasonal_y=latest[f"seasonal_{t}_{h}"])
         q = m.predict(X)
         lv = np.column_stack([to_level(latest, t, q[:, i]) for i in range(3)])
-        contrib = m.contributions(X) if isinstance(m, LGBMQuantile) else None
+        contrib = None
+        if hasattr(m, "contributions"):
+            try:
+                contrib = m.contributions(X)
+            except Exception:  # noqa: BLE001  explanations are a nice-to-have; never block a forecast on them
+                contrib = None
         for i, (idx, r) in enumerate(latest.iterrows()):
             base = float(base_value(latest.loc[[idx]], t).iloc[0])
             if not np.isfinite(base) or base <= 0 or not np.all(np.isfinite(lv[i])):
@@ -72,6 +77,8 @@ def predict_latest(ts: TrainedSet, df: pd.DataFrame, market_names: dict[int, dic
                 d["confidence"] = round(apply_reliability(reliability, t, h, raw), 3)
                 d["raw_confidence"] = raw
                 d["low_confidence"] = d["confidence"] < LOW_CONFIDENCE
+                pr = apply_probs(reliability, t, h, d["probs"]["UP"], d["probs"]["DOWN"])
+                d["prob_up"], d["prob_down"] = pr if pr else (None, None)
             drv = drivers(contrib.loc[idx]) if contrib is not None else []
             names = market_names.get(int(r["group_id"]), {"en": str(r["group_id"])})
             row = {"group_id": int(r["group_id"]), "issue_date": r["feature_date"],

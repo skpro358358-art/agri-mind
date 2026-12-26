@@ -82,6 +82,8 @@ def main(argv=None):
     ap.add_argument("--max-tier", type=int, default=None, help="only market groups with priority_tier <= N (real data)")
     ap.add_argument("--reuse-backtest", action="store_true",
                     help="train-forecast: use the saved champions/metrics CSVs in --out instead of re-running the backtest")
+    ap.add_argument("--horizons", default=None,
+                    help="backtest only these horizons (e.g. 30,60,90) and merge them into the saved results")
     ap.add_argument("--to-db", action="store_true", help="register the models and save forecasts for the app (real data only)")
     a = ap.parse_args(argv)
     end = date.fromisoformat(a.end) if a.end else today_ist()
@@ -95,9 +97,14 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     tag = "synthetic" if a.synthetic else f"real_{a.commodity}"
     cfg = BacktestConfig(a.first_origin, a.last_origin, a.step)
+    if a.horizons:
+        cfg.horizons = tuple(int(h) for h in a.horizons.split(","))
     saved = [out / f"backtest_metrics_{tag}.csv", out / f"champions_{tag}.csv"]
-    if a.reuse_backtest and not all(p.exists() for p in saved):
-        print(json.dumps({"note": "no saved backtest yet, running it now", "missing": [str(p) for p in saved]}))
+    if a.reuse_backtest and a.cmd == "train-forecast" and not all(p.exists() for p in saved):
+        # never start a multi-hour backtest from the daily forecast job: wait for the crop's weekly backtest
+        print(json.dumps({"skipped": a.commodity, "reason": "no backtest yet; forecasts start after the weekly backtest",
+                          "missing": [str(p) for p in saved]}))
+        return
     if a.reuse_backtest and a.cmd == "train-forecast" and all(p.exists() for p in saved):
         m = pd.read_csv(out / f"backtest_metrics_{tag}.csv")
         champs = pd.read_csv(out / f"champions_{tag}.csv")
@@ -105,11 +112,17 @@ def main(argv=None):
         pred = m
     else:
         pred = run_backtest(df, cfg)
+        pf = out / f"backtest_predictions_{tag}.csv.gz"
+        if a.horizons and pf.exists():          # partial re-run: keep the other horizons' saved forecasts
+            old = pd.read_csv(pf, parse_dates=["origin", "feature_date"])
+            pred = pd.concat([old[~old["horizon"].isin(cfg.horizons)], pred], ignore_index=True)
         m = metrics(pred)
         champs = champion.select(m)
         info = {**cfg.__dict__, "n_groups": int(df["group_id"].nunique())}
         (out / f"backtest_{tag}.md").write_text(report.backtest_report(m, compare(m), champs, info, a.synthetic))
         m.to_csv(out / f"backtest_metrics_{tag}.csv", index=False)
+        # when this backtest ran: the daily cloud run keeps whichever copy of these files is newer (deploy/merge_reports.py)
+        (out / f"backtest_stamp_{tag}.txt").write_text(pd.Timestamp.now(tz="Asia/Kolkata").isoformat(timespec="seconds"))
         champs.to_csv(out / f"champions_{tag}.csv", index=False)
         pred.to_csv(out / f"backtest_predictions_{tag}.csv.gz", index=False)   # for confidence calibration
         rel = reliability.fit(pred, champs)

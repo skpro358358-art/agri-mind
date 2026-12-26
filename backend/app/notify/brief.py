@@ -86,7 +86,7 @@ def _rs(x: float) -> str:
 def signal(b: BriefData) -> str:
     if b.modal is None:
         return "NONE"
-    for h in (14, 28):
+    for h in (15, 30):
         f = b.forecasts.get(h)
         if not f or f["confidence"] < SIGNAL_CONF or f.get("low_confidence"):
             continue
@@ -111,7 +111,7 @@ def render(b: BriefData, lang: str = "en") -> dict:
     else:
         lines.append(T["no_price"][lang])
     if b.forecasts:
-        parts = " | ".join(f"{h}{T['d'][lang]} {_rs(b.forecasts[h]['p50'])}" for h in sorted(b.forecasts) if h in (7, 14, 28))
+        parts = " | ".join(f"{h}{T['d'][lang]} {_rs(b.forecasts[h]['p50'])}" for h in sorted(b.forecasts) if h in (7, 15, 30))
         lead = b.forecasts.get(7) or b.forecasts[min(b.forecasts)]
         trend = (f" ({T['trend'][lang]}: {DIRECTION[lead['direction']][lang]}, "
                  f"{T['confidence'][lang]} {round(lead['confidence'] * 100)}%)")

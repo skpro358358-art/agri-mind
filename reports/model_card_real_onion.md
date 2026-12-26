@@ -8,7 +8,7 @@ an Up/Down/Stable call with a probability, and the main drivers.
 
 **Data:** mandi prices (data.gov.in/Agmarknet, from 2010), arrivals and prices (MSAMB, Maharashtra), weather (Open-Meteo ERA5 +
 forecasts, 19 catchment points), export policy timeline (reviewed events only), festivals (python-holidays),
-exports (UN Comtrade, lagged 2 months). Trained until: 2026-12-21.
+exports (UN Comtrade, lagged 2 months). Trained until: 2026-12-26.
 
 **Method:** per target and horizon, the champion is chosen from persistence, seasonal-naive and LightGBM quantile
 regression (direct multi-horizon, one global model across markets) by rolling-origin backtest. LightGBM ranges are
@@ -25,21 +25,24 @@ conformally calibrated (CQR) so the 80% band covers ~80%. Drivers come from Tree
 | target | horizon | model | coverage | direction acc. |
 |---|---|---|---|---|
 | price | 1 d | lightgbm | 85% | 63% |
-| price | 7 d | persistence | 81% | 21% |
-| price | 14 d | lightgbm | 82% | 52% |
-| price | 28 d | lightgbm | 78% | 58% |
+| price | 3 d | persistence | 81% | 33% |
+| price | 7 d | xgboost | 81% | 45% |
+| price | 15 d | xgboost | 81% | 51% |
+| price | 30 d | lightgbm | 77% | 57% |
+| price | 60 d | xgboost | 71% | 62% |
+| price | 90 d | lightgbm | 75% | 68% |
 
 **Top features (first LightGBM price model, share of gain)**
 
-- group_id: 31.3%
-- dow: 23.3%
-- days_since_report: 20.6%
-- n_obs_28: 8.3%
-- modal_vs_mean_28: 5.4%
-- spread_ratio: 4.3%
-- modal_chg_7: 2.5%
-- modal_std_28: 1.0%
-- doy_cos: 0.8%
+- group_id: 28.7%
+- dow: 21.5%
+- days_since_report: 20.4%
+- modal_vs_mean_28: 8.3%
+- n_obs_28: 7.5%
+- spread_ratio: 5.9%
+- modal_chg_7: 1.7%
+- modal_std_28: 1.6%
+- doy_cos: 1.4%
 - main_reported: 0.6%
+- woy_cos: 0.5%
 - modal_mean_7: 0.4%
-- month: 0.3%

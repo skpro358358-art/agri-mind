@@ -12,7 +12,7 @@ import pandas as pd
 MIN_COVERAGE, MAX_COVERAGE = 70.0, 90.0
 MIN_GAIN = 0.02
 MAX_DIR_DROP = 2.0
-SIMPLICITY = {"persistence": 0, "seasonal_naive": 1, "lightgbm": 2}
+SIMPLICITY = {"persistence": 0, "seasonal_naive": 1, "lightgbm": 2, "xgboost": 3, "catboost": 4, "ensemble": 5}
 
 
 def select(metrics: pd.DataFrame) -> pd.DataFrame:

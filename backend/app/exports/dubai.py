@@ -5,7 +5,7 @@ Lasalgaon has moved since then:
     price(T) = price(last published) x (Lasalgaon(T) / Lasalgaon(last published)) ^ elasticity
 The elasticity is fitted on the last 24 months of published pairs with the same gap (typically ~0.45: the export price
 moves about half as much as the mandi price). Lasalgaon(T) is the actual monthly average for past and current months
-and the 28-day forecast for next month. Ranges come from this method's own past errors at the same gap (walk-forward),
+and the 30-day forecast for next month. Ranges come from this method's own past errors at the same gap (walk-forward),
 so an 80% range held about 80% of the time. Tested walk-forward: 11.6% typical error 1 month after the last published
 month vs 13.4% for repeating the last price, 27.5% vs 36.5% at 4 months.
 
@@ -73,8 +73,8 @@ def _load(cur, code: str):
     las = {m: (float(v), d) for m, v, d in cur.fetchall()}
     cur.execute("""SELECT f.target_date, f.p50 FROM ml.forecasts f JOIN ref.markets k ON k.id=f.market_id
                    JOIN ref.commodities c ON c.id=f.commodity_id
-                   WHERE c.code=%s AND k.name=%s AND f.horizon_days=28
-                   ORDER BY f.issue_date DESC LIMIT 1""", (code, MARKET))
+                   WHERE c.code=%s AND k.name=%s AND f.horizon_days IN (28, 30)
+                   ORDER BY f.issue_date DESC, f.horizon_days DESC LIMIT 1""", (code, MARKET))
     fc = cur.fetchone()
     return trade, las, (fc[0], float(fc[1])) if fc else None
 

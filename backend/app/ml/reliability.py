@@ -46,7 +46,10 @@ def stated_confidence(pred: pd.DataFrame, band: float = STABLE_BAND) -> pd.DataF
     p_st = np.clip(1 - p_up - p_dn, 0, None)
     g["label"] = classify(q50, band)
     g["conf"] = np.select([g["label"] == "UP", g["label"] == "DOWN"], [p_up, p_dn], p_st)
-    g["hit"] = (classify(np.log(g["actual"].values / b), band) == g["label"].values).astype(float)
+    actual = classify(np.log(g["actual"].values / b), band)
+    g["hit"] = (actual == g["label"].values).astype(float)
+    g["p_up"], g["p_down"] = p_up, p_dn
+    g["was_up"], g["was_down"] = (actual == "UP").astype(float), (actual == "DOWN").astype(float)
     return g
 
 
@@ -59,11 +62,13 @@ def fit(pred: pd.DataFrame, champions: pd.DataFrame) -> dict:
         s = stated_confidence(g)
         if len(s) < MIN_ROWS:
             continue
-        ir = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip").fit(s["conf"], s["hit"])
+        def iso(x, y):
+            ir = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip").fit(x, y)
+            return {"x": [round(float(v), 4) for v in ir.X_thresholds_], "y": [round(float(v), 4) for v in ir.y_thresholds_]}
         out.setdefault(r.target, {})[str(int(r.horizon))] = {
-            "x": [round(float(v), 4) for v in ir.X_thresholds_],
-            "y": [round(float(v), 4) for v in ir.y_thresholds_],
-            "n": len(s), "accuracy": round(float(s["hit"].mean()), 4)}
+            **iso(s["conf"], s["hit"]), "n": len(s), "accuracy": round(float(s["hit"].mean()), 4),
+            # probability of a rise / a fall (beyond the +-3% "stable" band), each mapped to how often it happened
+            "up": iso(s["p_up"], s["was_up"]), "down": iso(s["p_down"], s["was_down"])}
     return out
 
 
@@ -89,6 +94,21 @@ def apply(rel: dict | None, target: str, horizon: int, conf: float) -> float:
         return conf
     c = float(np.interp(conf, m["x"], m["y"]))
     return min(c, MAX_MULTI_DAY) if horizon >= 7 else c
+
+
+def apply_probs(rel: dict | None, target: str, horizon: int, p_up: float, p_down: float) -> tuple[float, float] | None:
+    """Calibrated chance of a rise and of a fall; None when the backtest had no mapping (no number is shown then)."""
+    m = (rel or {}).get(target, {}).get(str(int(horizon)))
+    if not m or "up" not in m:
+        return None
+    up = float(np.interp(p_up, m["up"]["x"], m["up"]["y"]))
+    dn = float(np.interp(p_down, m["down"]["x"], m["down"]["y"]))
+    if horizon >= 7:
+        up, dn = min(up, MAX_MULTI_DAY), min(dn, MAX_MULTI_DAY)
+    tot = up + dn
+    if tot > 1:                       # two separate maps can add past 100%: scale back, keep their ratio
+        up, dn = up / tot, dn / tot
+    return round(up, 3), round(dn, 3)
 
 
 def save(rel: dict, path: Path) -> None:

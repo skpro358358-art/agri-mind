@@ -66,7 +66,7 @@ export function MarketCard({ id, alertText }: { id: number; alertText?: string }
       {forecast && lead ? (
         <>
           <View style={st.fcRow}>
-            {forecast.price.map((f) => (
+            {cardHorizons(forecast.price).map((f) => (
               <View key={f.horizon_days} style={st.fcBox}>
                 <Text style={st.fcH}>{t("days", { n: f.horizon_days })}</Text>
                 <Text style={st.fcV}>{rupees(f.p50)}</Text>
@@ -83,6 +83,13 @@ export function MarketCard({ id, alertText }: { id: number; alertText?: string }
       {synthetic ? <Banner tone="sample" text={t("sampleData")} /> : null}
     </Card>
   );
+}
+
+/** Cards have room for three boxes: a week, a month and three months when available. */
+function cardHorizons<T extends { horizon_days: number }>(items: T[]): T[] {
+  const want = [7, 30, 90];
+  const pick = items.filter((f) => want.includes(f.horizon_days));
+  return pick.length ? pick : items.slice(0, 3);
 }
 
 const st = StyleSheet.create({

@@ -60,12 +60,16 @@ def crop_jobs(crops: list[str], now: datetime | None = None) -> list[Job]:
     now = now or datetime.now(IST)
     start, end = (now - timedelta(days=400)).date().isoformat(), now.date().isoformat()
     out = []
-    for c in crops:
+    for i, c in enumerate(crops):
         out.append(Job(f"features:{c}", "05:40", ("app.pipeline.flows", "features", "--commodity", c, "--start", start, "--end", end)))
-        # The rolling backtest (~15 min per crop for Tier 1-2 on 2 cores) runs weekly; the daily job retrains on
-        # the latest data with the saved champions and confidence calibration (~2 min).
+        # The rolling backtest with every challenger (~1.5 h per crop for Tier 1-2 on 2 cores) runs weekly, one crop
+        # a day from Sunday (onion Sun, the next crop Mon, ...), so no single run gets long; the daily job retrains on
+        # the latest data with the saved champions and confidence calibration (minutes).
+        day = (6 + i) % 7
         out.append(Job(f"backtest:{c}", "01:30", ("app.ml.cli", "backtest", "--commodity", c, "--max-tier", str(MODEL_MAX_TIER)),
-                       weekday=6))
+                       weekday=day))
+        out.append(Job(f"sarimax:{c}", "03:30", ("app.ml.sarimax", "--commodity", c, "--max-tier", str(MODEL_MAX_TIER)),
+                       weekday=day))
         out.append(Job(f"forecast:{c}", "06:00", ("app.ml.cli", "train-forecast", "--commodity", c,
                                                   "--max-tier", str(MODEL_MAX_TIER), "--reuse-backtest", "--to-db")))
     return out
