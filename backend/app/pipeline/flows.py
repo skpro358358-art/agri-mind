@@ -45,6 +45,12 @@ class RunSummary:
     status: str = "SUCCESS"
 
 
+def _tidy_name(raw: str) -> str:
+    """'PAMOHI(GARCHUK) APMC' -> 'Pamohi(Garchuk) APMC' (title case, but APMC stays upper case)."""
+    import re
+    return re.sub(r"\bApmc\b", "APMC", " ".join(raw.split()).title())
+
+
 def ingest(conn: psycopg.Connection, source_code: str, payloads: Iterable[RawPayload],
            parse: Callable[[RawPayload], Iterable[PriceRecord]], store, flow_name: str, params: dict | None = None,
            extra_checks: Iterable[ExtraCheck] = (), allow_auto_create: bool = False) -> RunSummary:
@@ -73,14 +79,14 @@ def ingest(conn: psycopg.Connection, source_code: str, payloads: Iterable[RawPay
                 district = canonical_district(r.raw_district)
                 m = registry.resolve(source_code, st, district, r.raw_market)
                 mid = m.market_id
-                if mid is None and allow_auto_create and st and district and m.score < SUGGEST:
-                    mid = L.get_or_create_market(cur, st, district, r.raw_market.strip().title(), "APMC", 3)
+                if mid is None and allow_auto_create and st and district and (m.score < SUGGEST or not m.same_district):
+                    mid = L.get_or_create_market(cur, st, district, _tidy_name(r.raw_market), "APMC", 3)
                     cur.execute(
                         "INSERT INTO ref.market_aliases (source_id, raw_state, raw_district, raw_name, market_id, match_method, match_score) "
                         "VALUES (%s,%s,%s,%s,%s,'AUTO_NEW',%s) ON CONFLICT (source_id, raw_state, raw_district, raw_name) "
                         "DO UPDATE SET market_id=EXCLUDED.market_id",
                         (src_id, st, district, L.normalize(r.raw_market), mid, m.score))
-                    registry.aliases[(source_code, L.normalize(r.raw_market))] = mid
+                    registry.add_alias(source_code, st, r.raw_market, mid)
                     summary.auto_created_markets.append(f"{r.raw_market} ({district}, {st})")
                 if mid is None:
                     if r.raw_market not in unresolved:
@@ -149,6 +155,15 @@ def msamb_snapshot(conn, store, path: str | Path) -> RunSummary:
     payload = RawPayload(content=text.encode("utf-8"), content_type="text/csv", url=f"file://{Path(path).name}")
     return ingest(conn, "msamb", [payload], lambda p: msamb.parse_tsv(p.content.decode("utf-8")), store,
                   "msamb_snapshot", {"file": Path(path).name}, extra_checks=[msamb.validate_unit])
+
+
+def datagovin_daily(conn, store, api_key: str, commodity: str = "Onion", connector=None) -> RunSummary:
+    """Today's prices from every market in India (all states); new markets are created as they appear."""
+    from app.connectors.datagovin import DataGovInDailyConnector
+    c = connector or DataGovInDailyConnector(api_key)
+    req = FetchRequest(start=today_ist(), end=today_ist(), commodity=commodity)
+    return ingest(conn, "datagovin", c.fetch(req), c.parse, store, "datagovin_daily", {"commodity": commodity},
+                  allow_auto_create=True)
 
 
 def datagovin_backfill(conn, store, api_key: str, locations: list[tuple[str, str]], commodity: str = "Onion",
@@ -280,7 +295,7 @@ def phase2_command(conn, a) -> dict:
 def main(argv=None):
     from app.core.config import get_settings
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["seed", "msamb-daily", "msamb-snapshot", "datagovin-backfill", "datagovin-replay", "seed-phase2",
+    ap.add_argument("cmd", choices=["seed", "msamb-daily", "msamb-snapshot", "datagovin-daily", "datagovin-backfill", "datagovin-replay", "seed-phase2",
                                     "weather-archive", "weather-forecast", "comtrade", "features", "exports"])
     ap.add_argument("--start")
     ap.add_argument("--end")
@@ -322,6 +337,25 @@ def main(argv=None):
             out = msamb_daily(conn, store, commodity=a.commodity)
         elif a.cmd == "msamb-snapshot":
             out = msamb_snapshot(conn, store, a.path)
+        elif a.cmd == "datagovin-daily":
+            if not s.data_gov_in_api_key:
+                print("datagovin-daily: DATA_GOV_IN_API_KEY is not set; skipped (other states keep their last prices)")
+                return
+            if not a.commodity:      # every active crop, one run each
+                with conn.cursor() as cur:
+                    cur.execute("SELECT name FROM ref.commodities WHERE is_active ORDER BY id")
+                    names = [r[0] for r in cur.fetchall()]
+                res = {}
+                for n in names:
+                    try:
+                        res[n] = asdict(datagovin_daily(conn, store, s.data_gov_in_api_key, n))
+                    except Exception as e:  # noqa: BLE001 - one crop failing must not stop the rest
+                        res[n] = {"status": "FAILED", "error": str(e)[:200]}
+                print(json.dumps({k: {x: v.get(x) for x in ("status", "loaded", "rejected", "error")}
+                                  for k, v in res.items()}, indent=2))
+                return
+            name = a.commodity.replace("_", " ").title()
+            out = datagovin_daily(conn, store, s.data_gov_in_api_key, name)
         else:
             name = (a.commodity or "onion").replace("_", " ").title()
             out = datagovin_backfill(conn, store, s.data_gov_in_api_key, [(a.state, a.district)], name)

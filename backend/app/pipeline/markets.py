@@ -56,20 +56,27 @@ class Resolution:
     method: str | None      # EXACT | CODE | FUZZY | MANUAL | AUTO_NEW | None
     score: float = 1.0
     suggestion: str | None = None
+    same_district: bool = True     # False when the best fuzzy candidate sits in another district
 
 
 class MarketRegistry:
-    def __init__(self, markets: list[MarketRow], aliases: dict[tuple[str, str], int]):
-        """aliases: {(source_code, normalized_raw_name): market_id}"""
+    def __init__(self, markets: list[MarketRow], aliases: dict[tuple, int]):
+        """aliases: {(source_code, state_code, normalized_raw_name): market_id}; the older
+        {(source_code, normalized_raw_name): market_id} form is still accepted. With all of India loaded the
+        same name occurs in several states (Shahabad: Haryana, UP, Karnataka), so a state-keyed alias wins,
+        and a name-only alias is used only where no state has its own alias for that name."""
         self.markets = markets
         self.aliases = aliases
+        self._stated = {(k[0], k[2]) for k in aliases if len(k) == 3}
         self.by_state: dict[str, list[MarketRow]] = {}
         for m in markets:
             self.by_state.setdefault(m.state, []).append(m)
 
     def resolve(self, source: str, state_code: str | None, district: str | None, raw_name: str) -> Resolution:
         n = normalize(raw_name)
-        if (source, n) in self.aliases:
+        if state_code and (source, state_code, n) in self.aliases:
+            return Resolution(self.aliases[(source, state_code, n)], "MANUAL")
+        if (source, n) in self.aliases and (source, n) not in self._stated:
             return Resolution(self.aliases[(source, n)], "MANUAL")
         candidates = self.by_state.get(state_code or "", self.markets)
         nd = normalize(district)
@@ -85,4 +92,13 @@ class MarketRegistry:
                 best, score = m, s
         if best and score >= AUTO_MATCH:
             return Resolution(best.id, "FUZZY", score)
-        return Resolution(None, None, score, best.name if best and score >= SUGGEST else None)
+        same = bool(best) and (not nd or normalize(best.district) == nd)
+        return Resolution(None, None, score, best.name if best and score >= SUGGEST else None, same)
+
+    def add_alias(self, source: str, state_code: str | None, raw_name: str, market_id: int) -> None:
+        n = normalize(raw_name)
+        if state_code:
+            self.aliases[(source, state_code, n)] = market_id
+            self._stated.add((source, n))
+        else:
+            self.aliases[(source, n)] = market_id

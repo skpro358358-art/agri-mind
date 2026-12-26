@@ -154,9 +154,11 @@ def load_registry(conn: psycopg.Connection) -> MarketRegistry:
                        JOIN ref.districts d ON d.id=m.district_id JOIN ref.states s ON s.id=d.state_id
                        WHERE m.is_active""")
         markets = [MarketRow(*r) for r in cur.fetchall()]
-        cur.execute("""SELECT ds.code, a.raw_name, a.market_id FROM ref.market_aliases a
+        cur.execute("""SELECT ds.code, a.raw_state, a.raw_name, a.market_id FROM ref.market_aliases a
                        JOIN ref.data_sources ds ON ds.id=a.source_id WHERE a.market_id IS NOT NULL""")
-        aliases = {(src, normalize(raw)): mid for src, raw, mid in cur.fetchall()}
+        aliases = {}
+        for src, st, raw, mid in cur.fetchall():
+            aliases[(src, st, normalize(raw)) if st else (src, normalize(raw))] = mid
     return MarketRegistry(markets, aliases)
 
 

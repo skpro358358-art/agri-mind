@@ -130,3 +130,51 @@ def parse_payload(payload: RawPayload) -> list[PriceRecord]:
     if payload.content_type == "text/csv":
         return parse_csv(payload.content.decode("utf-8-sig"))
     return parse_json(json.loads(payload.content))
+
+
+# ------------------------------------------------------------------ all-India daily feed
+DAILY_RESOURCE_ID = "9ef84268-d588-465a-a308-a864a43d0070"
+DAILY_URL = f"https://api.data.gov.in/resource/{DAILY_RESOURCE_ID}"
+_DAILY_KEYS = {"state": "State", "district": "District", "market": "Market", "commodity": "Commodity",
+               "variety": "Variety", "grade": "Grade", "arrival_date": "Arrival_Date", "min_price": "Min_Price",
+               "max_price": "Max_Price", "modal_price": "Modal_Price"}
+
+
+def parse_daily(payload: RawPayload) -> list[PriceRecord]:
+    """'Current Daily Price of Various Commodities from Various Markets (Mandi)' (verified 2026-12-26):
+    every reporting market in India for the latest day, no State/District filter needed; lowercase JSON keys
+    (state, district, market, commodity, variety, grade, arrival_date dd/mm/yyyy, min/max/modal_price numbers).
+    Like the history feed it has no arrival quantity."""
+    data = json.loads(payload.content)
+    rows = [{_DAILY_KEYS.get(k, k): v for k, v in r.items()} for r in data.get("records", [])]
+    return _records(rows)
+
+
+class DataGovInDailyConnector(DataGovInConnector):
+    """Today's prices from every market in India for one commodity (JSON, paged by 'total')."""
+
+    def __init__(self, api_key: str, client: PoliteClient | None = None, page_size: int = 1000):
+        super().__init__(api_key, client, page_size, fmt="json")
+
+    def fetch(self, req: FetchRequest) -> Iterable[RawPayload]:
+        commodity = req.commodity or "Onion"
+        offset, total = 0, None
+        while total is None or offset < total:
+            p = {"api-key": self.api_key, "format": "json", "offset": offset, "limit": self.page_size,
+                 "filters[commodity]": commodity}
+            if req.extra.get("state"):
+                p["filters[state.keyword]"] = req.extra["state"]
+            r = self.client.get(DAILY_URL, params=p)
+            data = r.json()
+            if data.get("status") not in (None, "ok"):
+                raise RuntimeError(f"data.gov.in daily feed error: {str(data)[:200]}")
+            total = int(data.get("total") or 0)
+            n = int(data.get("count") or len(data.get("records", [])))
+            yield RawPayload(content=r.content, content_type="application/json",
+                             url=str(r.url).replace(self.api_key, "REDACTED"))
+            if n == 0:
+                break
+            offset += n
+
+    def parse(self, payload: RawPayload) -> Iterable[PriceRecord]:
+        return parse_daily(payload)

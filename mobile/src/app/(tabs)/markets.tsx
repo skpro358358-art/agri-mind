@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 
 import { Compare } from "@/components/Compare";
-import { C, Card, Chip, ErrorBox, H1, Loading, Screen, useAsync } from "@/components/ui";
+import { StatePicker } from "@/components/StatePicker";
+import { C, Card, Chip, ErrorBox, H1, Loading, P, Screen, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
 import { marketName, useSession } from "@/lib/session";
 
@@ -11,7 +12,8 @@ export default function Markets() {
   const { t, lang } = useSession();
   const [q, setQ] = useState("");
   const [view, setView] = useState<"list" | "compare">("compare");
-  const list = useAsync(() => (view === "list" ? api.markets(q).then((r) => r.data) : Promise.resolve(null)), [q, view]);
+  const [state, setState] = useState("MH");
+  const list = useAsync(() => (view === "list" ? api.markets(q, state, 1000).then((r) => r.data) : Promise.resolve(null)), [q, view, state]);
   return (
     <Screen>
       <H1>{t("markets")}</H1>
@@ -19,7 +21,9 @@ export default function Markets() {
         <Chip label={t("comparePrices")} selected={view === "compare"} onPress={() => setView("compare")} />
         <Chip label={t("allMarkets")} selected={view === "list"} onPress={() => setView("list")} />
       </View>
-      {view === "compare" ? <Compare /> : (<>
+      <StatePicker value={state} onChange={setState} />
+      {state !== "MH" ? <P muted>{t("pricesOnlyState")}</P> : null}
+      {view === "compare" ? <Compare state={state} /> : (<>
       <TextInput value={q} onChangeText={setQ} placeholder={t("searchMarket")} accessibilityLabel={t("searchMarket")}
         style={{ fontSize: 18, borderWidth: 2, borderColor: C.line, borderRadius: 12, padding: 14, backgroundColor: "#fff" }} />
       {list.loading && !list.data ? <Loading /> : list.error ? <ErrorBox onRetry={list.reload} error={list.error} /> : (list.data ?? []).map((m) => (

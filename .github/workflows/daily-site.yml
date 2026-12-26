@@ -39,6 +39,7 @@ jobs:
       ALLOW_SYNTHETIC_DATA: "false"
       TZ: Asia/Kolkata
       COMTRADE_API_KEY: ${{ secrets.COMTRADE_API_KEY }}       # optional
+      DATA_GOV_IN_API_KEY: ${{ secrets.DATA_GOV_IN_API_KEY }} # all-India daily prices; without it only Maharashtra updates
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4

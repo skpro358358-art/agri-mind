@@ -1,4 +1,4 @@
-// Market comparison: today's price in every Maharashtra market for the chosen crop, the week's change,
+// Market comparison: today's price in every market of the chosen state for the chosen crop, the week's change,
 // arrivals and the gap to the state median. Small markets (under 5 t a week) are marked: one lot can set the price.
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
@@ -10,9 +10,9 @@ import { HttpError } from "@/lib/cache";
 import { dayMonth, pct, rupees } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
-export function Compare() {
+export function Compare({ state = "MH" }: { state?: string }) {
   const { t, lang, crop } = useSession();
-  const data = useAsync(() => api.compare(crop).then((r) => r.data), [crop]);
+  const data = useAsync(() => api.compare(crop, state).then((r) => r.data), [crop, state]);
   const none = data.error instanceof HttpError && data.error.status === 404;
   const d = data.data;
   return (

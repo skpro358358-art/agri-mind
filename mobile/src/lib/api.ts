@@ -89,7 +89,7 @@ export const api = {
     DEMO
       ? Promise.resolve(wrap(demo.DEMO_MARKETS.filter((m) => !q || m.name.toLowerCase().includes(q.toLowerCase()) || (m.names.mr ?? "").includes(q))))
       : STATIC ? get<Market[]>(`/v1/markets?state=${state}`).then((r) => ({ ...r, data: filterMarkets(r.data, q, limit) }))
-      : get(`/v1/markets?state=${state}&limit=${limit}${q ? `&q=${encodeURIComponent(q)}` : ""}`),
+      : get(`/v1/markets?state=${state}&limit=${limit}&with_data=${state === "MH" ? "false" : "true"}${q ? `&q=${encodeURIComponent(q)}` : ""}`),
   commodities: (): Promise<CachedResult<Commodity[]>> =>
     DEMO ? Promise.resolve(wrap(demo.DEMO_COMMODITIES)) : get("/v1/commodities"),
   prices: (id: number, range: Range, crop = "onion"): Promise<CachedResult<Prices>> =>
@@ -117,7 +117,7 @@ export const api = {
     DEMO ? Promise.resolve([]) : send("PUT", "/v1/me/subscriptions", marketIds.map((market_id) => ({ market_id, commodity: crop }))),
   districts: (state: string): Promise<CachedResult<{ state: string; districts: string[] }>> =>
     DEMO ? Promise.resolve(wrap({ state, districts: ["Ahilyanagar", "Nashik", "Pune", "Solapur"] })) : get(`/v1/districts?state=${state}`),
-  states: (): Promise<CachedResult<{ code: string; name: string }[]>> =>
+  states: (): Promise<CachedResult<{ code: string; name: string; markets?: number }[]>> =>
     DEMO ? Promise.resolve(wrap([{ code: "MH", name: "Maharashtra" }])) : get("/v1/states"),
   /** Replaces the whole list (all crops), so callers pass every subscription they want to keep. */
   putSubscriptions: (subs: { market_id: number; commodity: string }[]) =>

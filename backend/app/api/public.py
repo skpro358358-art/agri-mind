@@ -36,7 +36,7 @@ def commodities(conn=Depends(get_conn)):
 
 @router.get("/markets")
 def markets(q: str | None = None, state: str | None = None, tier: int | None = Query(None, ge=1, le=3),
-            limit: int = Query(50, le=500), conn=Depends(get_conn)):
+            with_data: bool = False, limit: int = Query(50, le=3000), conn=Depends(get_conn)):
     """Main APMCs only (sub-yards roll up into their parent). Search matches English or Marathi names."""
     sql = """SELECT m.id, m.name, m.names_i18n, m.priority_tier, d.name, s.code,
                     (SELECT count(*) FROM ref.markets c WHERE c.parent_market_id = m.id)
@@ -52,6 +52,9 @@ def markets(q: str | None = None, state: str | None = None, tier: int | None = Q
     if tier:
         sql += " AND m.priority_tier <= %s"
         args.append(tier)
+    if with_data:      # only yards (or their sub-yards) that reported a price in the last ~13 months
+        sql += """ AND EXISTS (SELECT 1 FROM mkt.market_prices p JOIN ref.markets y ON y.id = p.market_id
+                               WHERE (y.id = m.id OR y.parent_market_id = m.id) AND p.price_date >= current_date - 400)"""
     sql += " ORDER BY m.priority_tier, m.name LIMIT %s"
     args.append(limit)
     with conn.cursor() as cur:
@@ -114,9 +117,13 @@ def districts(state: str = "MH", conn=Depends(get_conn)):
 @router.get("/states")
 def states(conn=Depends(get_conn)):
     with conn.cursor() as cur:
-        cur.execute("""SELECT s.code, s.name FROM ref.states s WHERE EXISTS (SELECT 1 FROM ref.districts d WHERE d.state_id=s.id)
+        cur.execute("""SELECT s.code, s.name,
+                         (SELECT count(DISTINCT COALESCE(m.parent_market_id, m.id)) FROM mkt.market_prices p
+                            JOIN ref.markets m ON m.id = p.market_id JOIN ref.districts d ON d.id = m.district_id
+                           WHERE d.state_id = s.id AND p.price_date >= current_date - 400)
+                       FROM ref.states s WHERE EXISTS (SELECT 1 FROM ref.districts d WHERE d.state_id=s.id)
                        ORDER BY s.name""")
-        return [{"code": c, "name": n} for c, n in cur.fetchall()]
+        return [{"code": c, "name": n, "markets": k} for c, n, k in cur.fetchall()]
 
 
 MAX_FORECAST_AGE_DAYS = 3      # same window the morning brief uses

@@ -1,7 +1,8 @@
 """Write the public app's data as static JSON files, for a website with no server (GitHub Pages).
 
 Every file is the exact answer of the real API (called in-process), so the website shows what the laptop server would:
-  markets_state-MH.json                          all main yards (the app filters by name itself)
+  states.json                                    states with at least one reporting yard
+  markets_state-<XX>.json                        that state's main yards with recent prices (app filters by name)
   commodities.json
   markets/<id>/prices_commodity-<c>_range-<r>.json
   markets/<id>/forecast_commodity-<c>_lang-<l>.json
@@ -102,8 +103,13 @@ def export(out: Path, conn, client: TestClient) -> dict:
         shutil.rmtree(out)
     out.mkdir(parents=True)
     e = Exporter(out, client)
-    markets = e.get("/v1/markets", {"state": "MH", "limit": "500"}, save=False) or []
-    e.save("markets_state-MH.json", markets)
+    states = [s for s in (e.get("/v1/states", save=False) or []) if s["markets"] or s["code"] == "MH"]
+    e.save("states.json", states)
+    markets = []
+    for st in states:     # one list per state for the app's state dropdown (yards with a price in ~13 months)
+        ms = e.get("/v1/markets", {"state": st["code"], "limit": "3000", "with_data": "true"}, save=False) or []
+        e.save(f"markets_state-{st['code']}.json", ms)
+        markets += ms
     commodities = e.get("/v1/commodities") or []
     have = pairs_with_data(conn)
     main_ids = {m["id"] for m in markets}
@@ -124,7 +130,8 @@ def export(out: Path, conn, client: TestClient) -> dict:
                 na += 1
         e.get(f"/v1/supply/{c}")
         e.get(f"/v1/accuracy/{c}")
-        e.get(f"/v1/compare/{c}", {"state": "MH"})
+        for st in states:
+            e.get(f"/v1/compare/{c}", {"state": st["code"]})
         e.get(f"/v1/exports/{c}/dubai")
         dest = e.get(f"/v1/exports/{c}/destinations")
         for d in (dest or {}).get("destinations", []):
@@ -138,7 +145,7 @@ def export(out: Path, conn, client: TestClient) -> dict:
         cur.execute("SELECT max(issue_date) FROM ml.forecasts")
         fc = cur.fetchone()[0]
     meta = {"generated_at": datetime.now(IST).isoformat(timespec="minutes"), "latest_price_date": latest,
-            "latest_forecast_date": fc, "files": e.n + 1, "bytes": e.bytes, "commodities": stats,
+            "latest_forecast_date": fc, "states": len(states), "markets": len(markets), "files": e.n + 1, "bytes": e.bytes, "commodities": stats,
             "seconds": round(time.time() - t0)}
     e.save("meta.json", meta)
     return meta

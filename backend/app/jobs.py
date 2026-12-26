@@ -43,6 +43,7 @@ def schedule(now: datetime) -> list[Job]:
     yday = (now - timedelta(days=1)).date().isoformat()
     jobs = [
         Job("msamb-daily", "21:15", ("app.pipeline.flows", "msamb-daily")),                  # MSAMB posts by ~21:00
+        Job("india-daily", "21:25", ("app.pipeline.flows", "datagovin-daily")),               # every state, data.gov.in
         Job("weather-forecast", "05:15", ("app.pipeline.flows", "weather-forecast")),
         Job("weather-archive", "05:25", ("app.pipeline.flows", "weather-archive", "--start", yday, "--end", yday)),
         Job("score", "05:50", ("app.ml.score", "run")),        # yesterday's prices are in by 21:15; score before re-forecasting
