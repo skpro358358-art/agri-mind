@@ -1,6 +1,6 @@
 // Phase 2 views on the Supply tab: rain against normal and 16-day warnings for onion districts, the onion
 // supply-demand balance (each line marked official or estimate), and cold-storage capacity by state.
-import { StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 
 import { StatePicker } from "@/components/StatePicker";
 import { C, Card, ErrorBox, H2, Loading, P, useAsync } from "@/components/ui";
@@ -9,7 +9,7 @@ import { HttpError } from "@/lib/cache";
 import { dayMonth, pct } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { monthYear } from "@/lib/format";
-import type { BalanceLine, EwayFlow, NdviWindow, RainCategory, RainWindow } from "@/lib/types";
+import type { BalanceLine, BufferFig, EwayFlow, NdviWindow, RainCategory, RainWindow } from "@/lib/types";
 import { useState } from "react";
 
 const fmt = (n: number | null | undefined, d = 1) => (n == null ? "–" : n.toLocaleString("en-IN", { maximumFractionDigits: d }));
@@ -240,6 +240,48 @@ export function SatelliteView() {
           <P muted>{t("satSource")}</P>
         </>
       )}
+    </>
+  );
+}
+
+// Government onion buffer (Price Stabilisation Fund, NAFED and NCCF) by season: announced targets apart from actual
+// purchases, releases as reported, and "left in the buffer" only as a labelled Agri Mind estimate.
+export function BufferView() {
+  const { t, lang } = useSession();
+  const r = useLoad(() => api.govBuffer());
+  if (r.loading && !r.data) return <Loading />;
+  if (r.none) return <Card><P>{t("noBuffer")}</P></Card>;
+  if (r.error || !r.data) return <ErrorBox onRetry={r.reload} error={r.error} />;
+  const lakh = (v: number | null) => (v == null ? "–" : t("lakhT", { v: fmt(v / 1e5, 2) }));
+  const Line = ({ label, f, value }: { label: string; f: BufferFig; value: string }) => (
+    <View style={s.balRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={s.balName}>{label}</Text>
+        <Text style={s.small}>{t("bufferAsOf", { d: dayMonth(f.as_of, lang), y: f.as_of.slice(0, 4) })} · {t(`conf_${f.confidence}`)}
+          {f.source_url ? <Text style={{ color: C.green }} onPress={() => Linking.openURL(f.source_url!)}> · {t("sourceLink")}</Text> : null}
+        </Text>
+      </View>
+      <Text style={s.mid}>{value}</Text>
+    </View>
+  );
+  return (
+    <>
+      <P muted>{t("bufferIntro")}</P>
+      {r.data.seasons.map((x) => (
+        <Card key={x.season}>
+          <H2>{x.season}</H2>
+          {x.target ? <Line label={t("bufferTarget")} f={x.target} value={lakh(x.target.value)} /> : null}
+          {x.procured ? <Line label={t("bufferProcured")} f={x.procured} value={lakh(x.procured.value)} /> : null}
+          {x.procurement_price.map((f) => <Line key={f.as_of} label={t("bufferPrice")} f={f} value={`₹${fmt(f.value, 0)}/q`} />)}
+          {x.release_start ? <Line label={t("bufferReleaseStart")} f={x.release_start} value={dayMonth(x.release_start.as_of, lang)} /> : null}
+          {x.retail_price.map((f) => <Line key={f.as_of} label={t("bufferRetail")} f={f} value={`₹${fmt(f.value, 0)}/kg`} />)}
+          {x.released.map((f) => <Line key={f.as_of} label={t("bufferReleased")} f={f} value={lakh(f.value)} />)}
+          {x.transport.map((f) => <Line key={f.as_of} label={t("bufferRail")} f={f} value={lakh(f.value)} />)}
+          {x.loss ? <Line label={t("bufferLoss")} f={x.loss} value={lakh(x.loss.value)} /> : null}
+          {x.left_estimate ? <Line label={t("bufferLeft")} f={x.left_estimate} value={lakh(x.left_estimate.value)} /> : null}
+        </Card>
+      ))}
+      <P muted>{r.data.note}</P>
     </>
   );
 }

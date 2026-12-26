@@ -57,7 +57,7 @@ def test_migrate_fresh_and_baseline():
                 c.execute(f.read_text())
             c.commit()
             r = M.migrate(c, d, baseline=[f.name for f in M.files(d)[:4]])
-            assert r["ran"] == ["005_phase6.sql", "006_forecast_scores.sql", "007_user_profile.sql", "008_email_login.sql", "009_forecast_probs_history.sql", "010_trade_world.sql", "011_eway_bills.sql", "012_satellite.sql", "013_seed_state.sql", "014_s1_water.sql"] and r["pending"] == []
+            assert r["ran"] == ["005_phase6.sql", "006_forecast_scores.sql", "007_user_profile.sql", "008_email_login.sql", "009_forecast_probs_history.sql", "010_trade_world.sql", "011_eway_bills.sql", "012_satellite.sql", "013_seed_state.sql", "014_s1_water.sql", "015_source_reliability.sql", "016_gov_buffer.sql"] and r["pending"] == []
             cur = c.execute("SELECT count(*) FROM information_schema.columns WHERE table_name='alert_events' AND column_name='commodity_id'")
             assert cur.fetchone()[0] == 1
     finally:

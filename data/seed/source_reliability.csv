@@ -1,0 +1,7 @@
+source_key,name,kind,confidence,typical_delay,notes,last_checked
+pib,Press Information Bureau release (Government of India),official_release,high,same day,Ministry figures; may be revised later,2026-12-26
+parliament,Lok Sabha / Rajya Sabha written answer,official_release,high,weeks,Often reported via press; check the answer PDF when possible,2026-12-26
+dgft,DGFT notification,official_final,high,same day,Legal instrument,2026-12-26
+press,News report quoting a named official,press_quoting_official,medium,same day,Use only when no PIB release is found,2026-12-26
+press_other,News report without a named official source,press_other,low,same day,Context only; never a model input on its own,2026-12-26
+agri_mind_estimate,Agri Mind calculation,agri_mind_estimate,low,—,Method and inputs stored with each row,2026-12-26

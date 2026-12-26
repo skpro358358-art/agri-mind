@@ -40,6 +40,10 @@ def load_inputs(conn: psycopg.Connection, commodity: str, start: date, end: date
                          JOIN ext.weather_points wp ON wp.id = mc.point_id""")
     trade = _df(conn, """SELECT period_month, qty_kg::float, value_usd::float FROM ext.trade_flows
                          WHERE reporter_iso3='IND' AND partner_iso3='WLD' AND flow='EXPORT' AND hs_code='070310'""")
+    buffer = None
+    if commodity == "onion":          # the PSF buffer is onion only
+        buffer = _df(conn, """SELECT season, as_of, quantity_t::float FROM ext.gov_procurement
+                              WHERE event = 'PROCUREMENT' AND status = 'actual' AND quantity_t IS NOT NULL""")
     catchments: dict[int, dict[str, float]] = {}
     for _, r in catch.iterrows():
         catchments.setdefault(int(r["group_id"]), {})[r["name"]] = float(r["weight"])
@@ -48,7 +52,8 @@ def load_inputs(conn: psycopg.Connection, commodity: str, start: date, end: date
             weather[c] = weather[c].astype(float)
         if c in fc:
             fc[c] = fc[c].astype(float)
-    return {"prices": prices, "events": events, "weather_obs": weather, "weather_fc": fc, "catchments": catchments, "trade": trade}
+    return {"prices": prices, "events": events, "weather_obs": weather, "weather_fc": fc, "catchments": catchments, "trade": trade,
+            "buffer": buffer}
 
 
 def _clean(v):

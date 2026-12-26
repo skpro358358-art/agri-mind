@@ -257,3 +257,11 @@ export interface NdviDistrict {
 export interface WaterWindow { from: string; to: string; water_pct: number; usual_pct: number | null; usual_years: number; extra_pp: number | null; flag: boolean }
 export interface WaterBlock { latest: WaterWindow; flagged: WaterWindow[]; series: WaterWindow[] }
 export interface Satellite { state: string; districts: NdviDistrict[]; min_clear_pct: number; flood_pp?: number; note: string; source: string }
+
+export interface BufferFig { value: number | null; unit: string | null; as_of: string; status: string; agency?: string; description: string; source_url?: string; confidence: "high" | "medium" | "low" }
+export interface BufferSeason {
+  season: string; target: BufferFig | null; procured: BufferFig | null; procurement_price: BufferFig[];
+  release_start: BufferFig | null; released: BufferFig[]; retail_price: BufferFig[]; transport: BufferFig[];
+  loss: BufferFig | null; left_estimate: BufferFig | null;
+}
+export interface GovBuffer { commodity: string; seasons: BufferSeason[]; note: string; source: string }

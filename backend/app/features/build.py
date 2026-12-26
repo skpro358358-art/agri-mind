@@ -229,10 +229,35 @@ def trade_features(dates: pd.DatetimeIndex, trade: pd.DataFrame, publication_lag
     return f
 
 
+# ------------------------------------------------------------------ government buffer
+def buffer_features(dates: pd.DatetimeIndex, buffer: pd.DataFrame | None) -> pd.DataFrame:
+    """buffer_procured_lmt: actual PSF procurement reported so far in the buffer season that contains each date
+    (seasons start 1 April), lakh tonnes. Only figures dated on or before the day are used (no look-ahead).
+    buffer columns: season, as_of, quantity_t (PROCUREMENT rows with status 'actual'; agencies on the same date add)."""
+    f = pd.DataFrame(index=dates, data={"buffer_procured_lmt": 0.0})
+    if buffer is None or buffer.empty:
+        return f
+    b = buffer.copy()
+    b["as_of"] = pd.to_datetime(b["as_of"])
+    tot = b.groupby(["season", "as_of"])["quantity_t"].sum().reset_index().sort_values("as_of")
+    season = np.where(dates.month >= 4, dates.year, dates.year - 1)
+    labels = [f"{y}-{str(y + 1)[-2:]}" for y in season]
+    for lab in set(labels):
+        rows = tot[tot["season"] == lab]
+        if rows.empty:
+            continue
+        mask = np.array([x == lab for x in labels])
+        idx = np.searchsorted(rows["as_of"].values, dates.values[mask], side="right") - 1
+        vals = np.where(idx >= 0, rows["quantity_t"].values[np.clip(idx, 0, None)] / 1e5, 0.0)
+        f.loc[mask, "buffer_procured_lmt"] = vals
+    return f
+
+
 # ------------------------------------------------------------------ assemble
 def build(prices: pd.DataFrame, end: date, events: pd.DataFrame, weather_obs: pd.DataFrame | None = None,
           catchments: dict[int, dict[str, float]] | None = None, weather_fc: pd.DataFrame | None = None,
-          trade: pd.DataFrame | None = None, subdiv: str | None = "MH") -> pd.DataFrame:
+          trade: pd.DataFrame | None = None, subdiv: str | None = "MH",
+          buffer: pd.DataFrame | None = None) -> pd.DataFrame:
     """Returns long DataFrame: group_id, feature_date, <features...>."""
     end_ts = pd.Timestamp(end)
     daily = group_daily(prices)
@@ -241,6 +266,8 @@ def build(prices: pd.DataFrame, end: date, events: pd.DataFrame, weather_obs: pd
         f = _series_features(g, end_ts)
         dates = f.index
         f = f.join(calendar_features(dates, subdiv)).join(policy_features(dates, events))
+        if buffer is not None:
+            f = f.join(buffer_features(dates, buffer))
         if weather_obs is not None and catchments and gid in catchments:
             f = f.join(weather_features(dates, weather_obs, catchments[gid], weather_fc))
         if trade is not None:

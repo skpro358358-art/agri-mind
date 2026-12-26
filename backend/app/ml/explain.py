@@ -14,7 +14,7 @@ from app.core.lang import fill, pick
 
 DRIVER_GROUPS: list[tuple[str, tuple[str, ...]]] = [
     ("export_policy", ("export_ban", "export_duty_pct", "mep_usd", "days_since_policy_change")),
-    ("govt_buffer", ("buffer_release_active", "buffer_release_lmt", "procurement_price")),
+    ("govt_buffer", ("buffer_release_active", "buffer_release_lmt", "buffer_procured_lmt", "procurement_price")),
     ("weather", ("rain_", "heavy_rain", "tmax_", "tmin_", "rh_", "heat_days", "cold_days", "fc_")),
     ("arrivals", ("arrival_",)),
     ("price_trend", ("modal_", "spread_ratio")),
