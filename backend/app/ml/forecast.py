@@ -18,6 +18,7 @@ from app.ml.explain import drivers, summary
 from app.ml.models import make
 from app.ml.reliability import apply as apply_reliability
 from app.ml.reliability import apply_probs
+from app.ml.reliability import widen as widen_band
 
 MIN_TRAIN_ROWS = 200
 
@@ -79,13 +80,16 @@ def predict_latest(ts: TrainedSet, df: pd.DataFrame, market_names: dict[int, dic
                 d["low_confidence"] = d["confidence"] < LOW_CONFIDENCE
                 pr = apply_probs(reliability, t, h, d["probs"]["UP"], d["probs"]["DOWN"])
                 d["prob_up"], d["prob_down"] = pr if pr else (None, None)
+            p10, p90 = float(lv[i, 0]), float(lv[i, 2])
+            if reliability:     # direction and confidence above use the model's own band, as calibrated
+                p10, p90 = widen_band(reliability, t, h, p10, float(lv[i, 1]), p90)
             drv = drivers(contrib.loc[idx]) if contrib is not None else []
             names = market_names.get(int(r["group_id"]), {"en": str(r["group_id"])})
             row = {"group_id": int(r["group_id"]), "issue_date": r["feature_date"],
                    "target_date": r["feature_date"] + pd.Timedelta(days=h), "horizon": h, "target": t,
-                   "model": m.name, "base": base, "p10": lv[i, 0], "p50": lv[i, 1], "p90": lv[i, 2], **d,
+                   "model": m.name, "base": base, "p10": p10, "p50": lv[i, 1], "p90": p90, **d,
                    "drivers": drv}
             if t == "price":
-                row["summary"] = {lang: summary(names, h, *lv[i], d, drv, lang, crop) for lang in LANGS}
+                row["summary"] = {lang: summary(names, h, p10, lv[i, 1], p90, d, drv, lang, crop) for lang in LANGS}
             rows.append(row)
     return pd.DataFrame(rows)

@@ -202,10 +202,13 @@ export interface AccuracyRow {
   horizon: number; n: number; MAPE: number | null; MAPE_no_change: number | null; WAPE?: number | null; RMSE?: number | null;
   coverage_80: number | null; direction_acc: number | null;
 }
+export interface BigMoveRow { horizon: number; champion: string; n: number; share_pct: number; WAPE: number | null; WAPE_no_change: number | null; coverage_80: number | null; direction_acc: number | null }
+export interface WeakMarket { market_id: number; market: string; n: number; WAPE: number; WAPE_no_change: number | null; coverage_80: number | null }
+export interface AccuracyDetail { big_move_pct: number; big_moves: BigMoveRow[]; weak_horizon: number; weak_markets: WeakMarket[]; markets_measured: number }
 export interface Accuracy {
   commodity: string; as_of: string; days: number;
   live: { scored: number; by_horizon: AccuracyRow[]; by_market: (AccuracyRow & { market_id: number; market: string })[] };
-  backtest: { updated: string; by_horizon: (AccuracyRow & { champion: string })[] } | null;
+  backtest: { updated: string; by_horizon: (AccuracyRow & { champion: string })[]; detail?: AccuracyDetail | null } | null;
 }
 
 export type RainCategory = "large_excess" | "excess" | "normal" | "deficient" | "large_deficient" | "no_rain" | "dry_season" | "no_normal";

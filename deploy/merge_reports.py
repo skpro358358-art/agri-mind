@@ -13,7 +13,8 @@ import sys
 from pathlib import Path
 
 SET = ("backtest_metrics_{t}.csv", "champions_{t}.csv", "reliability_{t}.json", "backtest_predictions_{t}.csv.gz",
-       "backtest_{t}.md", "sarimax_benchmark_{t}.csv", "sarimax_benchmark_{t}.md", "backtest_stamp_{t}.txt")
+       "backtest_{t}.md", "sarimax_benchmark_{t}.csv", "sarimax_benchmark_{t}.md", "accuracy_detail_{t}.json",
+       "backtest_stamp_{t}.txt")
 
 
 def stamp(d: Path, tag: str) -> str:

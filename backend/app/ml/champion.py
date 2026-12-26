@@ -2,7 +2,8 @@
 
 Per (target, horizon), among models whose 80% band covers 70–90% (well calibrated), start from the
 simplest one and move to a more complex model only if it beats the current pick by at least 2% on
-pinball loss. Ties and noise-level gains go to the simpler model. A challenger only replaces the current champion
+pinball loss AND is no worse on WAPE (the error of the middle forecast people read). Ties and noise-level gains
+go to the simpler model, so "no change" (persistence) is served wherever no model beats it. A challenger only replaces the current champion
 if it is at least 2% better on pinball AND no more than 2 points worse on direction accuracy.
 """
 from __future__ import annotations
@@ -15,6 +16,16 @@ MAX_DIR_DROP = 2.0
 SIMPLICITY = {"persistence": 0, "seasonal_naive": 1, "lightgbm": 2, "xgboost": 3, "catboost": 4, "ensemble": 5}
 
 
+def _wape_ok(cand, best) -> bool:
+    """A more complex model must not be worse on WAPE than the simpler pick (when WAPE is known)."""
+    try:
+        c, b = float(cand["WAPE"]), float(best["WAPE"])
+    except (KeyError, TypeError, ValueError):
+        return True
+    import math
+    return math.isnan(c) or math.isnan(b) or c <= b
+
+
 def select(metrics: pd.DataFrame) -> pd.DataFrame:
     out = []
     for (tgt, h), g in metrics.groupby(["target", "horizon"]):
@@ -22,7 +33,7 @@ def select(metrics: pd.DataFrame) -> pd.DataFrame:
         pool = (ok if not ok.empty else g).assign(s=lambda x: x["model"].map(SIMPLICITY)).sort_values("s")
         best = pool.iloc[0]
         for _, cand in pool.iloc[1:].iterrows():
-            if cand["pinball"] <= best["pinball"] * (1 - MIN_GAIN):
+            if cand["pinball"] <= best["pinball"] * (1 - MIN_GAIN) and _wape_ok(cand, best):
                 best = cand
         out.append({"target": tgt, "horizon": int(h), "champion": best["model"], "pinball": best["pinball"],
                     "coverage_80": best["coverage_80"], "direction_acc": best["direction_acc"],

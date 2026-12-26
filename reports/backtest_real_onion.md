@@ -112,3 +112,17 @@ Confidence shown in the app is the observed rate (isotonic fit per horizon), not
 | price    |        90 | lightgbm    | 40%-60%  |  9483 |         0.55  |      0.552 |
 | price    |        90 | lightgbm    | 60%-80%  | 18069 |         0.693 |      0.695 |
 | price    |        90 | lightgbm    | 80%-100% | 11689 |         0.914 |      0.854 |
+
+## Champions re-selected (26 Dec 2026)
+
+A model now replaces a simpler one only if it is at least 2% better on pinball loss and no worse on WAPE.
+
+| target   |   horizon | champion    |   pinball |   coverage_80 |   direction_acc | calibrated   |
+|:---------|----------:|:------------|----------:|--------------:|----------------:|:-------------|
+| price    |         1 | persistence |   45.1579 |       79.8712 |         62.5034 | True         |
+| price    |         3 | persistence |   73.3827 |       81.111  |         33.014  | True         |
+| price    |         7 | persistence |   95.3258 |       81.2301 |         20.5684 | True         |
+| price    |        15 | xgboost     |  110.538  |       81.0458 |         51.0334 | True         |
+| price    |        30 | lightgbm    |  150.363  |       77.146  |         57.2152 | True         |
+| price    |        60 | xgboost     |  202.027  |       71.2625 |         61.8981 | True         |
+| price    |        90 | lightgbm    |  227.196  |       75.3579 |         67.711  | True         |

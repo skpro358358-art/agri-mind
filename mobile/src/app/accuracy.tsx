@@ -54,6 +54,38 @@ export default function AccuracyScreen() {
             <P muted>{t("updatedOn", { date: dayMonth(d.backtest.updated, lang) })}</P>
           </Card>
         ) : null}
+        {d.backtest?.detail ? (
+          <>
+            <Card>
+              <H2>{t("bigMovesTitle", { p: d.backtest.detail.big_move_pct })}</H2>
+              <P muted>{t("bigMovesIntro", { p: d.backtest.detail.big_move_pct })}</P>
+              {d.backtest.detail.big_moves.map((r) => (
+                <View key={r.horizon} style={s.row}>
+                  <Text style={s.h}>{t("inDays", { n: r.horizon })}</Text>
+                  <Text style={[s.v, { color: r.WAPE != null && r.WAPE_no_change != null && r.WAPE < r.WAPE_no_change ? C.up : C.ink }]}>
+                    {t("accRow", { e: r.WAPE ?? "–", n: r.WAPE_no_change ?? "–" })}
+                  </Text>
+                  <Text style={s.muted}>{t("bigMovesShare", { s: r.share_pct })}</Text>
+                </View>
+              ))}
+            </Card>
+            {d.backtest.detail.weak_markets.length ? (
+              <Card>
+                <H2>{t("weakMarketsTitle", { h: d.backtest.detail.weak_horizon })}</H2>
+                <P muted>{t("weakMarketsIntro", { n: d.backtest.detail.markets_measured })}</P>
+                {d.backtest.detail.weak_markets.map((m) => (
+                  <View key={m.market_id} style={s.row}>
+                    <Text style={s.h}>{m.market}</Text>
+                    <Text style={[s.v, { color: m.WAPE_no_change != null && m.WAPE > m.WAPE_no_change ? C.down : C.ink }]}>
+                      {t("accRow", { e: m.WAPE, n: m.WAPE_no_change ?? "–" })}
+                    </Text>
+                    {m.WAPE_no_change != null && m.WAPE > m.WAPE_no_change ? <Text style={[s.muted, { color: C.down }]}>{t("worseThanNoChange")}</Text> : null}
+                  </View>
+                ))}
+              </Card>
+            ) : null}
+          </>
+        ) : null}
         <Card>
           <H2>{t("liveTitle", { d: d.days })}</H2>
           {d.live.scored ? (

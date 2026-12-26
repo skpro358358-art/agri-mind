@@ -39,6 +39,9 @@ def register(conn: psycopg.Connection, ts: TrainedSet, metrics: pd.DataFrame, co
         for target in sorted({t for t, _ in ts.models}):
             m = metrics[metrics["target"] == target] if not metrics.empty else metrics
             payload = json.loads(m.to_json(orient="records")) if not m.empty else []
+            if status == "CHAMPION":      # one champion per crop and target: the previous one is retired, not deleted
+                cur.execute("""UPDATE ml.model_versions SET status='RETIRED'
+                               WHERE commodity_id=%s AND target=%s AND status='CHAMPION'""", (cid, target.upper()))
             cur.execute("""INSERT INTO ml.model_versions (target, algorithm, commodity_id, mlflow_run_id, status, trained_until, metrics)
                            VALUES (%s,'ensemble',%s,%s,%s,%s,%s) RETURNING id""",
                         (target.upper(), cid, mlflow_run_id, status, ts.trained_until.date(),

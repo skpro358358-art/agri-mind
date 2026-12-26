@@ -30,6 +30,28 @@ def _num(v):
     return None if math.isnan(f) else round(f, 1)
 
 
+WEAK_HORIZON = 30
+WEAK_TOP = 8
+
+
+def detail(commodity: str, names: dict, reports: Path = REPORTS) -> dict | None:
+    """Big-move accuracy by horizon and the weakest markets at WEAK_HORIZON days (ml.accuracy_detail)."""
+    import json
+    p = reports / f"accuracy_detail_real_{commodity}.json"
+    if not p.exists():
+        return None
+    d = json.loads(p.read_text())
+    rows = []
+    for gid, hs in d.get("by_market", {}).items():
+        r = hs.get(str(WEAK_HORIZON))
+        if r and r.get("WAPE") is not None:
+            rows.append({"market_id": int(gid), "market": names.get(int(gid), str(gid)), **r})
+    rows.sort(key=lambda r: -r["WAPE"])
+    return {"big_move_pct": d.get("big_move_pct"), "big_moves": [{"horizon": r["horizon"], "champion": r["champion"],
+            **r["big_moves"]} for r in d.get("by_horizon", [])],
+            "weak_horizon": WEAK_HORIZON, "weak_markets": rows[:WEAK_TOP], "markets_measured": len(rows)}
+
+
 def backtest(commodity: str, reports: Path = REPORTS) -> dict | None:
     mp, cp = reports / f"backtest_metrics_real_{commodity}.csv", reports / f"champions_real_{commodity}.csv"
     if not (mp.exists() and cp.exists()):
@@ -74,6 +96,8 @@ def accuracy(commodity: str, days: int = Query(90, ge=7, le=730), conn=Depends(g
     live["by_horizon"] = [r for r in live["by_horizon"] if r["target"] == "price"]
     live["by_market"] = by_market(df, names) if not df.empty else []
     bt = backtest(commodity)
+    if bt is not None:
+        bt["detail"] = detail(commodity, names)
     if not live["scored"] and bt is None:
         raise HTTPException(404, f"No forecast track record for '{commodity}' yet")
     return {"commodity": commodity, "as_of": as_of.isoformat(), "days": days, "live": live, "backtest": bt}

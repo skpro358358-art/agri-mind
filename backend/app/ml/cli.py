@@ -127,6 +127,8 @@ def main(argv=None):
         pred.to_csv(out / f"backtest_predictions_{tag}.csv.gz", index=False)   # for confidence calibration
         rel = reliability.fit(pred, champs)
         reliability.save(rel, out / f"reliability_{tag}.json")
+        from app.ml import accuracy_detail
+        accuracy_detail.save(accuracy_detail.build(pred, champs), out / f"accuracy_detail_{tag}.json")
         rt = reliability.table(pred, champs)
         with open(out / f"backtest_{tag}.md", "a", encoding="utf-8") as fh:
             fh.write("\n## Direction confidence: stated vs what happened\n\nConfidence shown in the app is the "
