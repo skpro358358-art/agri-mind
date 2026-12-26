@@ -40,6 +40,8 @@ export function WeatherView() {
           {t(`cat_${r.category}`)}{r.departure_pct != null ? ` (${pct(r.departure_pct, 0)})` : ""}
         </Text>
         {r.normal_mm != null ? <Text style={s.small}>{t("normalMm", { n: fmt(r.normal_mm) })}</Text> : null}
+        {r.days && r.days_with_data != null && r.days_with_data < r.days
+          ? <Text style={s.small}>{t("daysWithData", { n: r.days_with_data, d: r.days })}</Text> : null}
       </View>
     </View>
   );

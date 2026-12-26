@@ -207,7 +207,7 @@ export interface Accuracy {
 }
 
 export type RainCategory = "large_excess" | "excess" | "normal" | "deficient" | "large_deficient" | "no_rain" | "dry_season" | "no_normal";
-export interface RainWindow { rain_mm: number; normal_mm: number | null; departure_pct: number | null; category: RainCategory; from?: string }
+export interface RainWindow { rain_mm: number; days_with_data?: number; days?: number; normal_mm: number | null; departure_pct: number | null; category: RainCategory; from?: string }
 export interface DistrictWeather {
   district: string; points: string[]; observed_to: string;
   last_7_days: RainWindow; last_30_days: RainWindow; season: RainWindow; max_temp_30d_c: number | null;

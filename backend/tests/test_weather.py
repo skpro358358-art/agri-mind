@@ -32,12 +32,16 @@ def test_window_against_same_days_of_past_years():
     assert w["normal_years"] == 11                          # 2015-2025, never the current year
 
 
-def test_missing_days_give_no_normal_instead_of_a_wrong_one():
+def test_missing_recent_days_compare_like_for_like():
     s = _series(range(2015, 2027), lambda d: 3.0)
     end = date(2026, 8, 31)
-    for i in range(5):
+    for i in (2, 3):                                   # two days not yet published
         s.pop(end - timedelta(days=i))
-    assert compare_window(s, end - timedelta(days=6), end)["category"] == "no_normal"
+    w = compare_window(s, end - timedelta(days=6), end)
+    assert (w["days_with_data"], w["rain_mm"], w["normal_mm"], w["category"]) == (5, 15.0, 15.0, "normal")
+    for i in range(4, 7):
+        s.pop(end - timedelta(days=i))
+    assert compare_window(s, end - timedelta(days=6), end)["category"] == "no_normal"   # 2 of 7 days: too few
 
 
 def test_rain_year_starts_in_june():

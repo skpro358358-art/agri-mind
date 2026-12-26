@@ -64,28 +64,39 @@ def window_sum(series: dict[date, float], start: date, end: date) -> tuple[float
     return total, n
 
 
+def _shift(d: date, years: int) -> date:
+    try:
+        return d.replace(year=d.year - years)
+    except ValueError:           # 29 Feb
+        return d.replace(year=d.year - years, day=28)
+
+
 def compare_window(series: dict[date, float], start: date, end: date) -> dict:
-    """Actual rain in [start, end] against the mean of the same calendar window in NORMAL_FIRST..NORMAL_LAST."""
-    actual, n = window_sum(series, start, end)
+    """Actual rain in [start, end] against the mean of the same calendar days in NORMAL_FIRST..NORMAL_LAST.
+    When some recent days are still missing (the reanalysis is published late), both sides use only the days that
+    are present, so the comparison stays like for like; days_with_data says how many."""
     span = (end - start).days + 1
+    present = [start + timedelta(days=i) for i in range(span) if (start + timedelta(days=i)) in series]
+    actual = sum(series[d] for d in present)
+    out = {"rain_mm": round(actual, 1), "days_with_data": len(present), "days": span}
+    if len(present) < 0.5 * span:
+        return {**out, "normal_mm": None, "departure_pct": None, "category": "no_normal"}
     past = []
     for y in range(NORMAL_FIRST, NORMAL_LAST + 1):
         shift = end.year - y
-        try:
-            s, e = start.replace(year=start.year - shift), end.replace(year=end.year - shift)
-        except ValueError:           # 29 Feb
-            s, e = start.replace(year=start.year - shift, day=28), end.replace(year=end.year - shift, day=28)
-        if e >= start:               # never let the current window count as its own normal
+        if _shift(end, shift) >= start:          # never let the current window count as its own normal
             continue
-        tot, k = window_sum(series, s, e)
-        if k >= 0.9 * span:
-            past.append(tot)
-    if not past or n < 0.9 * span:
-        return {"rain_mm": round(actual, 1), "normal_mm": None, "departure_pct": None, "category": "no_normal"}
+        days = [_shift(d, shift) for d in present]
+        vals = [series[d] for d in days if d in series]
+        if len(vals) >= 0.9 * len(days):
+            past.append(sum(vals) * len(days) / len(vals))
+    if not past:
+        return {**out, "normal_mm": None, "departure_pct": None, "category": "no_normal"}
     normal = sum(past) / len(past)
-    dep = None if normal < dry_limit(span) else round(100 * (actual / normal - 1))
-    return {"rain_mm": round(actual, 1), "normal_mm": round(normal, 1), "departure_pct": dep,
-            "category": category(dep, normal, actual, span), "normal_years": len(past)}
+    n = len(present)
+    dep = None if normal < dry_limit(n) else round(100 * (actual / normal - 1))
+    return {**out, "normal_mm": round(normal, 1), "departure_pct": dep,
+            "category": category(dep, normal, actual, n), "normal_years": len(past)}
 
 
 @router.get("/weather")
