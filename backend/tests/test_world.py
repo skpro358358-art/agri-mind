@@ -22,6 +22,20 @@ def test_faostat_keeps_production_tonnes_only():
     assert rows[0].area_m49 == "356" and rows[0].flag == "A"
 
 
+def test_faostat_bulk_wide_and_normalized():
+    import io
+
+    from app.connectors.faostat import parse_bulk_csv
+    wide = ("Area Code,Area Code (M49),Area,Item Code,Item Code (CPC),Item,Element Code,Element,Unit,Y2022,Y2023\n"
+            "100,'356,India,403,'01253.02,Onions,5510,Production,t,31687000,30208000\n"
+            "100,'356,India,403,'01253.02,Onions,5312,Area harvested,ha,1900000,1730000\n"
+            "100,'356,India,116,'01510,Potatoes,5510,Production,t,56176000,60142000\n")
+    rows = parse_bulk_csv(io.StringIO(wide), years={2023})
+    assert [(r.area, r.area_m49, r.year, r.production_t) for r in rows] == [("India", "356", 2023, 30208000.0)]
+    norm = "Area,Item Code,Element,Year,Unit,Value,Flag\nWorld,403,Production,2023,t,111000000,E\n"
+    assert [(r.area, r.flag) for r in parse_bulk_csv(io.StringIO(norm))] == [("World", "E")]
+
+
 def test_fx_range_and_single_day():
     rng = fx_parse({"base": "USD", "rates": {"2026-12-23": {"INR": 85.1, "AED": 3.6725}, "2026-12-24": {"INR": 85.3}}})
     assert {(r.rate_date.isoformat(), r.quote, r.rate) for r in rng} == {
