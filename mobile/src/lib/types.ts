@@ -160,3 +160,16 @@ export interface ExportCountry {
   forecast: { month: string; p10_t: number; p50_t: number; p90_t: number; method: string }[];
   rules: ImporterRule[];
 }
+
+export interface SupplyEntry {
+  geo: string; name: string; release: string; release_date: string;
+  area_lakh_ha: number | null; production_lakh_t: number | null;
+  prev_area_lakh_ha: number | null; prev_production_lakh_t: number | null;
+  production_change_pct: number | null; area_change_pct: number | null;
+}
+export interface CropSupply {
+  commodity: string; crop_year: string; prev_crop_year: string | null;
+  national: SupplyEntry | null; states: SupplyEntry[];
+  history: { crop_year: string; release: string; release_date: string; area_lakh_ha: number | null; production_lakh_t: number | null }[];
+  sources: string[];
+}

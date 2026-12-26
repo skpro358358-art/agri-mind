@@ -122,6 +122,7 @@ def export(out: Path, conn, client: TestClient) -> dict:
             if base:
                 e.save(f"advisor/{c}/{mid}.json", base)
                 na += 1
+        e.get(f"/v1/supply/{c}")
         dest = e.get(f"/v1/exports/{c}/destinations")
         for d in (dest or {}).get("destinations", []):
             if d.get("iso3"):
