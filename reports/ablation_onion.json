@@ -1,0 +1,75 @@
+{
+ "date": "2026-12-26",
+ "commodity": "onion",
+ "max_tier": 2,
+ "model": "lightgbm",
+ "folds": "2024-01-01..2026-09-01 every 120 days",
+ "wape_all_inputs": {
+  "15": 19.252,
+  "30": 24.522,
+  "60": 32.039,
+  "90": 35.617
+ },
+ "rule": "keep if WAPE improves >= 2% at a horizon and is not worse > 1% at any",
+ "groups": {
+  "govt_buffer": {
+   "columns": [
+    "buffer_release_active",
+    "buffer_release_lmt",
+    "buffer_procured_lmt"
+   ],
+   "wape_without": {
+    "15": 19.067,
+    "30": 25.285,
+    "60": 31.863,
+    "90": 35.592
+   },
+   "relative_gain_by_horizon": {
+    "15": -0.0097,
+    "30": 0.0302,
+    "60": -0.0055,
+    "90": -0.0007
+   },
+   "keep": true
+  },
+  "production_estimates": {
+   "columns": [
+    "prod_estimate_yoy"
+   ],
+   "wape_without": {
+    "15": 19.594,
+    "30": 24.361,
+    "60": 32.093,
+    "90": 36.311
+   },
+   "relative_gain_by_horizon": {
+    "15": 0.0175,
+    "30": -0.0066,
+    "60": 0.0017,
+    "90": 0.0191
+   },
+   "keep": false
+  },
+  "export_policy": {
+   "columns": [
+    "export_ban",
+    "export_duty_pct",
+    "mep_usd",
+    "days_since_policy_change"
+   ],
+   "wape_without": {
+    "15": 17.605,
+    "30": 22.759,
+    "60": 31.609,
+    "90": 36.847
+   },
+   "relative_gain_by_horizon": {
+    "15": -0.0936,
+    "30": -0.0775,
+    "60": -0.0136,
+    "90": 0.0334
+   },
+   "keep": false
+  }
+ }
+}

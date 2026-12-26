@@ -51,8 +51,17 @@ def horizons_for(target: str, horizons=HORIZONS) -> tuple:
     return tuple(h for h in horizons if target == "price" or h in ARRIVAL_HORIZONS)
 
 
+# Inputs that failed the with/without walk-forward test (app.ml.ablation; results in reports/ablation_<crop>.json).
+# They are still built and stored, so they can be re-tested, but models do not train on them.
+# Dec 2026 onion test, LightGBM, 9 folds 2024-01..2026-09, tiers 1-2:
+#   export policy: WAPE 9.4% worse at 15 days and 7.8% worse at 30 days with these inputs (3.3% better at 90 days);
+#   production change estimate: at most 1.9% better (below the 2% bar).
+DISABLED_FEATURES = {"export_ban", "export_duty_pct", "mep_usd", "days_since_policy_change", "prod_estimate_yoy"}
+
+
 def feature_columns(df: pd.DataFrame) -> list[str]:
-    return [c for c in df.columns if c not in NON_FEATURES and not c.startswith(("y_", "actual_"))]
+    return [c for c in df.columns if c not in NON_FEATURES and c not in DISABLED_FEATURES
+            and not c.startswith(("y_", "actual_"))]
 
 
 def base_value(df: pd.DataFrame, target: str) -> pd.Series:

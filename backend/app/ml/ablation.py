@@ -53,6 +53,8 @@ def main(argv=None):
     ap.add_argument("--step", type=int, default=120)
     ap.add_argument("--groups", default=",".join(GROUPS))
     a = ap.parse_args(argv)
+    import app.ml.dataset as D
+    D.DISABLED_FEATURES = set()        # test every input, including ones switched off by an earlier test
     df, _ = db_dataset(date.fromisoformat(a.start), today_ist(), a.commodity, a.max_tier)
     cfg = BacktestConfig(a.first_origin, a.last_origin, a.step, horizons=HORIZONS, targets=("price",),
                          challengers=False)
