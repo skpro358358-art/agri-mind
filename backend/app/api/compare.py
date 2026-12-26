@@ -56,7 +56,8 @@ def compare(commodity: str, state: str = Query("MH", max_length=3), conn=Depends
                     "change_7d_pct": round(100 * (price / float(wk) - 1), 1) if wk else None,
                     "arrivals_7d_t": round(float(arr)) if arr is not None else None,
                     "vs_median_pct": round(100 * (price / med - 1), 1), "source": src,
-                    "low_volume": arr is None or float(arr) < LOW_VOLUME_T})
+                    # data.gov.in reports no tonnage: unknown arrivals are not "small"
+                    "low_volume": arr is not None and float(arr) < LOW_VOLUME_T})
     out.sort(key=lambda x: -x["modal_rs_qtl"])
     return {"commodity": commodity, "state": state.upper(), "as_of": today.isoformat(), "median_rs_qtl": round(med),
             "fresh_days": FRESH_DAYS, "markets": out}
