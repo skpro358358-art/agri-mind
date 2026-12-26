@@ -14,7 +14,10 @@ from app.connectors.http import PoliteClient
 
 URL = "https://fenixservices.fao.org/faostat/api/v1/en/data/QCL"
 # The API is often down (HTTP 521 on 2026-12-26); the bulk file of the whole domain (~34 MB zip) is the fallback.
-BULK_URL = "https://bulks-faostat.fao.org/production/Production_Crops_Livestock_E_All_Data_NOFLAG.zip"
+BULK_URLS = [   # tried in order; the server answers 403 for a name it does not have
+    "https://bulks-faostat.fao.org/production/Production_Crops_Livestock_E_All_Data_(Normalized).zip",
+    "https://bulks-faostat.fao.org/production/Production_Crops_Livestock_E_All_Data_NOFLAG.zip",
+]
 ONION = 403
 
 
@@ -88,7 +91,15 @@ class FaostatConnector:
     def production_bulk(self, years: set[int], item_code: int = ONION) -> list[ProductionRow]:
         import io
         import zipfile
-        r = self.client.get(BULK_URL)
+        r, err = None, None
+        for url in BULK_URLS:
+            try:
+                r = self.client.get(url)
+                break
+            except Exception as e:  # noqa: BLE001 - try the next name
+                err = e
+        if r is None:
+            raise RuntimeError(f"FAOSTAT bulk file unavailable: {err}")
         with zipfile.ZipFile(io.BytesIO(r.content)) as z:
             name = next(n for n in z.namelist() if n.endswith(".csv") and "All_Data" in n
                         and not any(x in n for x in ("AreaCodes", "ItemCodes", "Elements", "Flags")))
