@@ -36,6 +36,20 @@ function evaluatePixel(s) {
 }"""
 
 
+# Sentinel-1 radar sees through cloud. Calm open water reflects the radar away, so its VV backscatter is very low;
+# below about -18 dB a pixel is counted as water (a common threshold for flood mapping with Sentinel-1 GRD).
+WATER_DB = -18.0
+EVALSCRIPT_S1 = """//VERSION=3
+function setup() {
+  return {input: [{bands: ["VV", "dataMask"]}],
+          output: [{id: "water", bands: 1, sampleType: "FLOAT32"}, {id: "dataMask", bands: 1}]};
+}
+function evaluatePixel(s) {
+  var db = 10 * Math.log(Math.max(s.VV, 1e-6)) / Math.LN10;
+  return {water: [db < WATER_DB ? 1 : 0], dataMask: [s.dataMask]};
+}""".replace("WATER_DB", str(WATER_DB))
+
+
 @dataclass
 class NdviRow:
     date_from: date
@@ -46,11 +60,12 @@ class NdviRow:
     total_px: int
 
 
-def parse(payload: dict) -> list[NdviRow]:
+def parse(payload: dict, output: str = "ndvi") -> list[NdviRow]:
+    """For output "water" the mean is the share of pixels that are water (0-1)."""
     out = []
     for d in payload.get("data", []):
         iv = d.get("interval", {})
-        stats = d.get("outputs", {}).get("ndvi", {}).get("bands", {}).get("B0", {}).get("stats", {})
+        stats = d.get("outputs", {}).get(output, {}).get("bands", {}).get("B0", {}).get("stats", {})
         n, nodata = int(stats.get("sampleCount") or 0), int(stats.get("noDataCount") or 0)
         mean = stats.get("mean")
         out.append(NdviRow(date.fromisoformat(str(iv.get("from"))[:10]), date.fromisoformat(str(iv.get("to"))[:10]),
@@ -60,14 +75,22 @@ def parse(payload: dict) -> list[NdviRow]:
     return out
 
 
-def request_body(lat: float, lon: float, start: date, end: date, interval: str = "P10D") -> dict:
+S2_DATA = {"type": "sentinel-2-l2a", "dataFilter": {"mosaickingOrder": "leastCC"}}
+# IW mode, VV+VH, terrain-corrected (orthorectified on the Copernicus 30 m DEM) so hill slopes don't look like water
+S1_DATA = {"type": "sentinel-1-grd",
+           "dataFilter": {"acquisitionMode": "IW", "polarization": "DV", "resolution": "HIGH", "mosaickingOrder": "mostRecent"},
+           "processing": {"backCoeff": "SIGMA0_ELLIPSOID", "orthorectify": True, "demInstance": "COPERNICUS_30"}}
+
+
+def request_body(lat: float, lon: float, start: date, end: date, interval: str = "P10D",
+                 data: dict | None = None, evalscript: str = EVALSCRIPT) -> dict:
     return {
         "input": {"bounds": {"bbox": [lon - HALF_BOX_DEG, lat - HALF_BOX_DEG, lon + HALF_BOX_DEG, lat + HALF_BOX_DEG],
                              "properties": {"crs": "http://www.opengis.net/def/crs/EPSG/0/4326"}},
-                  "data": [{"type": "sentinel-2-l2a", "dataFilter": {"mosaickingOrder": "leastCC"}}]},
+                  "data": [data or S2_DATA]},
         "aggregation": {"timeRange": {"from": f"{start.isoformat()}T00:00:00Z", "to": f"{end.isoformat()}T23:59:59Z"},
                         "aggregationInterval": {"of": interval, "lastIntervalBehavior": "SHORTEN"},
-                        "evalscript": EVALSCRIPT, "resx": RES_DEG, "resy": RES_DEG},
+                        "evalscript": evalscript, "resx": RES_DEG, "resy": RES_DEG},
     }
 
 
@@ -91,7 +114,13 @@ class SentinelConnector:
         return self._token
 
     def ndvi(self, lat: float, lon: float, start: date, end: date) -> list[NdviRow]:
-        body = request_body(lat, lon, start, end)
+        return self._stats(request_body(lat, lon, start, end), "ndvi")
+
+    def water(self, lat: float, lon: float, start: date, end: date) -> list[NdviRow]:
+        """Share of radar pixels that look like open water, per 10-day window (Sentinel-1)."""
+        return self._stats(request_body(lat, lon, start, end, data=S1_DATA, evalscript=EVALSCRIPT_S1), "water")
+
+    def _stats(self, body: dict, output: str) -> list[NdviRow]:
         for url in ([self._url] if self._url else STATS_URLS):
             r = self.http.post(url, json=body, headers={"Authorization": f"Bearer {self.token()}"})
             if r.status_code == 404 and not self._url:
@@ -101,5 +130,5 @@ class SentinelConnector:
                 r = self.http.post(url, json=body, headers={"Authorization": f"Bearer {self.token()}"})
             r.raise_for_status()
             self._url = url
-            return parse(r.json())
+            return parse(r.json(), output)
         raise RuntimeError("Statistical API not found at either documented path")

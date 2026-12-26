@@ -1,7 +1,11 @@
-"""Load Sentinel-2 NDVI around onion-belt points. Skips quietly when the CDSE OAuth client is not configured.
+"""Load Sentinel-2 NDVI (greenness) and Sentinel-1 open-water share around onion-belt points. Skips quietly when the
+CDSE OAuth client is not configured.
 
-First run per point: 10-day NDVI from 2019 (for the normal); later runs: the last 60 days (clouds clear late and
-Copernicus reprocesses, so recent windows are refreshed).
+Free Copernicus accounts get 10,000 processing units and 10,000 requests a month, so:
+  * each product refreshes at most once every REFRESH_HOURS (the site builds twice a day), last REFRESH_DAYS only;
+  * history from 2019 is fetched a point-year per request, at most HISTORY_PER_RUN requests per product per run,
+    so the back-fill is spread over a few runs;
+  * a 403/429 from the API (quota) stops that product for this run.
 
   python -m app.pipeline.satellite
 """
@@ -9,12 +13,15 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from app.core.timeutil import today_ist
 
 HISTORY_FROM = date(2019, 1, 1)
-REFRESH_DAYS = 60
+REFRESH_DAYS = 40
+REFRESH_HOURS = 20
+HISTORY_PER_RUN = 40
+PRODUCTS = {"ndvi": "ext.ndvi", "water": "ext.s1_water"}
 
 
 def grid_start(d: date) -> date:
@@ -24,16 +31,47 @@ def grid_start(d: date) -> date:
     return jan1 + timedelta(days=10 * ((d - jan1).days // 10))
 
 
-def load(conn, point_id: int, rows) -> int:
+def load(conn, point_id: int, rows, product: str = "ndvi") -> int:
     with conn.cursor() as cur:
-        cur.executemany("""INSERT INTO ext.ndvi (point_id, date_from, date_to, ndvi_mean, ndvi_stdev, valid_px, total_px)
-                           VALUES (%s,%s,%s,%s,%s,%s,%s)
-                           ON CONFLICT (point_id, date_from) DO UPDATE SET date_to=EXCLUDED.date_to,
-                             ndvi_mean=EXCLUDED.ndvi_mean, ndvi_stdev=EXCLUDED.ndvi_stdev, valid_px=EXCLUDED.valid_px,
-                             total_px=EXCLUDED.total_px, fetched_at=now()""",
-                        [(point_id, r.date_from, r.date_to, r.mean, r.stdev, r.valid_px, r.total_px) for r in rows])
+        if product == "ndvi":
+            cur.executemany("""INSERT INTO ext.ndvi (point_id, date_from, date_to, ndvi_mean, ndvi_stdev, valid_px, total_px)
+                               VALUES (%s,%s,%s,%s,%s,%s,%s)
+                               ON CONFLICT (point_id, date_from) DO UPDATE SET date_to=EXCLUDED.date_to,
+                                 ndvi_mean=EXCLUDED.ndvi_mean, ndvi_stdev=EXCLUDED.ndvi_stdev, valid_px=EXCLUDED.valid_px,
+                                 total_px=EXCLUDED.total_px, fetched_at=now()""",
+                            [(point_id, r.date_from, r.date_to, r.mean, r.stdev, r.valid_px, r.total_px) for r in rows])
+        else:
+            cur.executemany("""INSERT INTO ext.s1_water (point_id, date_from, date_to, water_share, valid_px, total_px)
+                               VALUES (%s,%s,%s,%s,%s,%s)
+                               ON CONFLICT (point_id, date_from) DO UPDATE SET date_to=EXCLUDED.date_to,
+                                 water_share=EXCLUDED.water_share, valid_px=EXCLUDED.valid_px,
+                                 total_px=EXCLUDED.total_px, fetched_at=now()""",
+                            [(point_id, r.date_from, r.date_to, r.mean, r.valid_px, r.total_px) for r in rows])
     conn.commit()
     return len(rows)
+
+
+def plan(points, have_years: dict, last_fetch: dict, end: date, now: datetime) -> list[tuple]:
+    """Requests to make this run for one product: (point_id, lat, lon, start, end). History years missing for a point
+    come first (capped at HISTORY_PER_RUN); then a refresh of the last REFRESH_DAYS for points not fetched recently."""
+    hist, fresh = [], []
+    for pid, _name, lat, lon in points:
+        years = have_years.get(pid, set())
+        for y in range(HISTORY_FROM.year, end.year):
+            if y not in years:
+                hist.append((pid, lat, lon, date(y, 1, 1), date(y, 12, 31)))
+        lf = last_fetch.get(pid)
+        if lf is None or now - lf >= timedelta(hours=REFRESH_HOURS):
+            fresh.append((pid, lat, lon, max(date(end.year, 1, 1), grid_start(end - timedelta(days=REFRESH_DAYS))), end))
+    return hist[:HISTORY_PER_RUN] + fresh
+
+
+def _state(conn, table: str):
+    with conn.cursor() as cur:
+        cur.execute(f"SELECT point_id, array_agg(DISTINCT extract(year FROM date_from)::int), max(fetched_at) FROM {table} "
+                    "GROUP BY point_id")
+        rows = cur.fetchall()
+    return {r[0]: set(r[1]) for r in rows}, {r[0]: r[2] for r in rows}
 
 
 def main(argv=None):
@@ -41,30 +79,38 @@ def main(argv=None):
     if not cid or not secret:
         print(json.dumps({"skipped": "CDSE_CLIENT_ID / CDSE_CLIENT_SECRET not set"}))
         return
+    import httpx
+
     from app.connectors.sentinel import SentinelConnector
     from app.core.config import get_settings
     from app.pipeline.load import connect
     sc = SentinelConnector(cid, secret)
-    end = today_ist()
+    end, now = today_ist(), datetime.now(UTC)
     out = {}
     with connect(get_settings().database_url) as conn:
         with conn.cursor() as cur:
-            cur.execute("""SELECT w.id, w.name, w.latitude, w.longitude, (SELECT max(date_from) FROM ext.ndvi n
-                           WHERE n.point_id = w.id) FROM ext.weather_points w ORDER BY w.id""")
-            points = cur.fetchall()
-        for pid, name, lat, lon, last in points:
-            # history is fetched a year per call so one failure loses little
-            start = HISTORY_FROM if last is None else grid_start(end - timedelta(days=REFRESH_DAYS))
-            n = 0
-            try:
-                s = start
-                while s <= end:
-                    e = min(date(s.year, 12, 31), end)
-                    n += load(conn, pid, sc.ndvi(float(lat), float(lon), s, e))
-                    s = e + timedelta(days=1)
-                out[name] = n
-            except Exception as ex:  # noqa: BLE001 - recorded; the next run retries this point
-                out[name] = f"failed: {str(ex)[:120]}"
+            cur.execute("SELECT id, name, latitude, longitude FROM ext.weather_points ORDER BY id")
+            points = [(r[0], r[1], float(r[2]), float(r[3])) for r in cur.fetchall()]
+        for product, table in PRODUCTS.items():
+            have, last = _state(conn, table)
+            todo = plan(points, have, last, end, now)
+            fetch = sc.ndvi if product == "ndvi" else sc.water
+            res = {"requests": 0, "rows": 0, "failed": 0}
+            for pid, lat, lon, s, e in todo:
+                try:
+                    res["rows"] += load(conn, pid, fetch(lat, lon, s, e), product)
+                    res["requests"] += 1
+                except httpx.HTTPStatusError as ex:
+                    res["failed"] += 1
+                    if ex.response.status_code in (402, 403, 429):     # quota: stop this product for this run
+                        res["stopped"] = f"HTTP {ex.response.status_code}"
+                        break
+                except Exception as ex:  # noqa: BLE001 - recorded; the next run retries
+                    res["failed"] += 1
+                    res["last_error"] = str(ex)[:120]
+            res["history_points_left"] = sum(1 for p in points for y in range(HISTORY_FROM.year, end.year)
+                                             if y not in _state(conn, table)[0].get(p[0], set()))
+            out[product] = res
     print(json.dumps(out))
 
 

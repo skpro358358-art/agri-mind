@@ -7,7 +7,7 @@ estimates. Public, no login.
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -34,6 +34,41 @@ def district_series(rows) -> dict[date, tuple[float, float]]:
     return {d: (a[0] / a[1], a[1] / a[2]) for d, a in acc.items() if a[1] and a[2]}
 
 
+FLOOD_PP = 3.0             # extra water of 3 percentage points of the land over the usual share is flagged
+
+
+def water_block(rows) -> dict | None:
+    """rows: (date_from, date_to, share, valid, total) for one district's points -> latest radar window, usual share for
+    those 10 days in earlier years, and windows in the last ~6 months with clearly more water than usual."""
+    acc: dict[date, list] = defaultdict(lambda: [0.0, 0, None])
+    for d0, d1, share, valid, _total in rows:
+        if share is None or not valid:
+            continue
+        a = acc[d0]
+        a[0] += float(share) * valid
+        a[1] += valid
+        a[2] = d1
+    ser = {d: (a[0] / a[1], a[2]) for d, a in acc.items() if a[1]}
+    if not ser:
+        return None
+
+    def usual(d: date):
+        past = [v[0] for dd, v in ser.items() if window_index(dd) == window_index(d) and dd.year < d.year]
+        return (sum(past) / len(past), len(past)) if past else (None, 0)
+
+    def row(d: date):
+        share, d1 = ser[d]
+        u, n = usual(d)
+        extra = round(100 * (share - u), 1) if u is not None else None
+        return {"from": d.isoformat(), "to": d1.isoformat(), "water_pct": round(100 * share, 1),
+                "usual_pct": round(100 * u, 1) if u is not None else None, "usual_years": n, "extra_pp": extra,
+                "flag": extra is not None and extra >= FLOOD_PP}
+    dates = sorted(ser)
+    latest = dates[-1]
+    recent = [row(d) for d in dates if d >= latest - timedelta(days=180)]
+    return {"latest": row(latest), "flagged": [r for r in recent if r["flag"]], "series": recent}
+
+
 @router.get("/satellite")
 def satellite(state: str = Query("MH", max_length=3), conn=Depends(get_conn)):
     with conn.cursor() as cur:
@@ -42,8 +77,16 @@ def satellite(state: str = Query("MH", max_length=3), conn=Depends(get_conn)):
                        JOIN ref.districts d ON d.id = w.district_id JOIN ref.states s ON s.id = d.state_id
                        WHERE s.code = %s ORDER BY n.date_from""", (state.upper(),))
         rows = cur.fetchall()
+        cur.execute("""SELECT d.name, n.date_from, n.date_to, n.water_share, n.valid_px, n.total_px
+                       FROM ext.s1_water n JOIN ext.weather_points w ON w.id = n.point_id
+                       JOIN ref.districts d ON d.id = w.district_id JOIN ref.states s ON s.id = d.state_id
+                       WHERE s.code = %s ORDER BY n.date_from""", (state.upper(),))
+        wrows = cur.fetchall()
     if not rows:
         raise HTTPException(404, "No satellite data yet")
+    water_by_d: dict[str, list] = defaultdict(list)
+    for dist, *rest in wrows:
+        water_by_d[dist].append(tuple(rest))
     by_d: dict[str, list] = defaultdict(list)
     towns: dict[str, set] = defaultdict(set)
     ends: dict[date, date] = {}
@@ -77,10 +120,12 @@ def satellite(state: str = Query("MH", max_length=3), conn=Depends(get_conn)):
                                "ndvi": round(clear[latest][0], 3), "clear_pct": round(100 * clear[latest][1]),
                                "normal": round(nm, 3) if nm is not None else None, "normal_years": years,
                                "vs_normal_pct": round(100 * (clear[latest][0] / nm - 1), 1) if nm else None},
-                    "series": series})
+                    "series": series, "water": water_block(water_by_d.get(dist, []))})
     if not out:
         raise HTTPException(404, "Only cloudy windows so far")
     return {"state": state.upper(), "districts": out, "min_clear_pct": round(100 * MIN_CLEAR),
+            "flood_pp": FLOOD_PP,
             "note": "Greenness of all land within about 5 km of each town (crops, trees and grass), not onion alone. "
-                    "Not used in price forecasts yet.",
-            "source": "Sentinel-2 L2A via Copernicus Data Space Ecosystem (EU Copernicus programme)"}
+                    "Water is the share of the same land that Sentinel-1 radar sees as open water (rivers and dams "
+                    "included, hence the comparison with usual). Not used in price forecasts yet.",
+            "source": "Sentinel-2 L2A and Sentinel-1 GRD via Copernicus Data Space Ecosystem (EU Copernicus programme)"}

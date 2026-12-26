@@ -217,6 +217,23 @@ export function SatelliteView() {
                 </View>
               </View>
               {x.series.map((w) => <Bar key={w.from} w={w} />)}
+              {x.water ? (
+                <View style={[s.balRow, { marginTop: 8 }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.balName}>{t("satWater")}</Text>
+                    <Text style={s.small}>{t("satLatest", { from: dayMonth(x.water.latest.from, lang), to: dayMonth(x.water.latest.to, lang) })}</Text>
+                    {x.water.flagged.length ? (
+                      <Text style={[s.small, { color: C.down }]}>{t("satWaterFlagged", { dates: x.water.flagged.map((w) => dayMonth(w.from, lang)).join(", ") })}</Text>
+                    ) : null}
+                  </View>
+                  <View style={{ alignItems: "flex-end" }}>
+                    <Text style={s.mid}>{x.water.latest.water_pct.toFixed(1)}%</Text>
+                    {x.water.latest.usual_pct != null ? (
+                      <Text style={[s.small, { color: x.water.latest.flag ? C.down : C.muted }]}>{t("satWaterUsual", { u: x.water.latest.usual_pct.toFixed(1) })}</Text>
+                    ) : <Text style={s.small}>{t("satNoNormal")}</Text>}
+                  </View>
+                </View>
+              ) : null}
             </Card>
           ))}
           <P muted>{t("satNote")}</P>

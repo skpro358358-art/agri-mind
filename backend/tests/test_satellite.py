@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date
 
 import httpx
 
@@ -66,3 +66,46 @@ def test_skips_without_keys(monkeypatch, capsys):
     monkeypatch.delenv("CDSE_CLIENT_ID", raising=False)
     satellite.main()
     assert "skipped" in capsys.readouterr().out
+
+
+def test_s1_body_and_water_parse():
+    b = S.request_body(20, 74, date(2025, 1, 1), date(2025, 12, 31), data=S.S1_DATA, evalscript=S.EVALSCRIPT_S1)
+    d = b["input"]["data"][0]
+    assert d["type"] == "sentinel-1-grd" and d["processing"]["orthorectify"] is True
+    assert "-18.0" in b["aggregation"]["evalscript"]
+    rows = S.parse({"data": [{"interval": {"from": "2025-09-28", "to": "2025-10-08"},
+                              "outputs": {"water": {"bands": {"B0": {"stats": {"mean": 0.07, "sampleCount": 100, "noDataCount": 0}}}}}}]},
+                   "water")
+    assert rows[0].mean == 0.07 and rows[0].valid_px == 100
+
+
+def test_plan_caps_history_and_refreshes_once_a_day():
+    from datetime import datetime, timedelta
+
+    from app.pipeline import satellite as P
+    now = datetime(2026, 12, 26, 12, tzinfo=UTC)
+    pts = [(i, f"p{i}", 20.0, 74.0) for i in range(1, 20)]
+    todo = P.plan(pts, {}, {}, date(2026, 12, 26), now)
+    hist = [t for t in todo if t[3].year < 2026]
+    assert len(hist) == P.HISTORY_PER_RUN and len(todo) == P.HISTORY_PER_RUN + 19
+    full = {i: set(range(2019, 2026)) for i in range(1, 20)}
+    recent = {i: now - timedelta(hours=3) for i in range(1, 20)}
+    assert P.plan(pts, full, recent, date(2026, 12, 26), now) == []            # fetched 3 h ago: nothing to do
+    stale = {i: now - timedelta(hours=21) for i in range(1, 20)}
+    again = P.plan(pts, full, stale, date(2026, 12, 26), now)
+    assert len(again) == 19 and again[0][3] == date(2026, 11, 7)              # window start, not mid-window
+
+
+def test_water_block_flags_extra_water_against_usual():
+    from datetime import date as D
+
+    from app.api.satellite import water_block
+    rows = []
+    for y, share in ((2023, 0.02), (2024, 0.03), (2025, 0.025)):
+        rows.append((D(y, 9, 28), D(y, 10, 8), share, 1000, 1000))
+    rows.append((D(2026, 9, 28), D(2026, 10, 8), 0.09, 800, 1000))
+    rows.append((D(2026, 10, 8), D(2026, 10, 18), None, 0, 1000))          # no radar pass: ignored
+    w = water_block(rows)
+    assert w["latest"]["from"] == "2026-09-28" and w["latest"]["usual_pct"] == 2.5 and w["latest"]["extra_pp"] == 6.5
+    assert w["latest"]["flag"] and len(w["flagged"]) == 1
+    assert water_block([(D(2026, 1, 1), D(2026, 1, 11), None, 0, 10)]) is None

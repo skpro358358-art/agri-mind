@@ -249,5 +249,8 @@ export interface NdviDistrict {
   district: string; towns: string[];
   latest: { from: string; to: string; ndvi: number; clear_pct: number; normal: number | null; normal_years: number; vs_normal_pct: number | null };
   series: NdviWindow[];
+  water: WaterBlock | null;
 }
-export interface Satellite { state: string; districts: NdviDistrict[]; min_clear_pct: number; note: string; source: string }
+export interface WaterWindow { from: string; to: string; water_pct: number; usual_pct: number | null; usual_years: number; extra_pp: number | null; flag: boolean }
+export interface WaterBlock { latest: WaterWindow; flagged: WaterWindow[]; series: WaterWindow[] }
+export interface Satellite { state: string; districts: NdviDistrict[]; min_clear_pct: number; flood_pp?: number; note: string; source: string }
