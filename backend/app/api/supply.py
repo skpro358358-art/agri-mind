@@ -9,8 +9,9 @@ import csv
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from app.api.deps import get_conn
 from app.pipeline.load import SEED_DIR
 
 router = APIRouter(prefix="/v1/supply", tags=["supply"])
@@ -77,9 +78,114 @@ def summary(crop: str, seed_dir: Path = SEED_DIR) -> dict:
     states.sort(key=lambda e: -(e["production_lakh_t"] or 0))
     history = [{"crop_year": r["crop_year"], "release": r["release"], "release_date": r["release_date"],
                 "area_lakh_ha": r["area_lakh_ha"], "production_lakh_t": r["production_lakh_t"]}
-               for r in sorted((r for r in rs if r["geo"] == "IN"), key=lambda r: (r["crop_year"], r["release_date"]))]
+               for r in sorted((r for r in rs if r["geo"] == "IN"),
+                              key=lambda r: (r["crop_year"], RANK.get(r["release"], 0), r["release_date"]))]
+    state_history: dict[str, list] = {}
+    for g in sorted({r["geo"] for r in rs} - {"IN"}):
+        yrs = sorted({r["crop_year"] for r in rs if r["geo"] == g})
+        state_history[g] = [{"crop_year": y, "release": b["release"], "production_lakh_t": b["production_lakh_t"]}
+                            for y in yrs if (b := best(g, y))]
     return {"commodity": crop, "crop_year": cur_year, "prev_crop_year": prev_year, "national": national,
-            "states": states, "history": history, "sources": sorted({r["source_url"] for r in rs})}
+            "states": states, "history": history, "state_history": state_history,
+            "sources": sorted({r["source_url"] for r in rs})}
+
+
+# ------------------------------------------------------------------ onion supply-demand balance
+LOSS_PCT = 7.27          # NABCONS 2022 post-harvest loss study (ref. 2020-22): onion 5.31% farm + 1.96% market
+LOSS_SOURCE = "https://pib.gov.in/PressReleasePage.aspx?PRID=2151371"
+EXPORT_HS = "070310"     # fresh or chilled onions and shallots (dehydrated onion, 071220, is processed: not counted)
+
+
+def _household(seed_dir: Path = SEED_DIR) -> dict | None:
+    p = seed_dir / "onion_household_consumption.csv"
+    if not p.exists():
+        return None
+    with open(p, encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["geo"] == "IN":
+                return {"lakh_t": float(r["household_consumption_lakh_t"]), "year": r["year"], "source": r["source_url"]}
+    return None
+
+
+def _crop_year_months(cy: str) -> tuple[str, str]:
+    y = int(cy[:4])
+    return f"{y}-07-01", f"{y + 1}-06-01"
+
+
+def balance(conn, seed_dir: Path = SEED_DIR) -> dict:
+    """Onion balance per crop year (July-June). Every line says whether it is verified (an official figure) or
+    estimated (a ratio or survey carried forward); the last line is what is left unexplained, never forced to zero."""
+    rs = [r for r in rows(seed_dir) if r["crop"] == "onion" and r["geo"] == "IN"]
+    hh = _household(seed_dir)
+    years = sorted({r["crop_year"] for r in rs})
+    out = []
+    for cy in years:
+        rel = max((r for r in rs if r["crop_year"] == cy), key=lambda r: (RANK.get(r["release"], 0), r["release_date"]))
+        prod = rel["production_lakh_t"]
+        start, end = _crop_year_months(cy)
+        with conn.cursor() as cur:
+            cur.execute("""SELECT sum(qty_kg) / 1e8, count(DISTINCT period_month), max(period_month) FROM ext.trade_flows
+                           WHERE reporter_iso3 = 'IND' AND partner_iso3 = 'WLD' AND flow = 'EXPORT' AND hs_code = %s
+                             AND period_month BETWEEN %s AND %s""", (EXPORT_HS, start, end))
+            exp, months, last = cur.fetchone()
+        exp = round(float(exp), 2) if exp is not None else None
+        loss = round(prod * LOSS_PCT / 100, 2)
+        lines = [
+            {"key": "production", "lakh_t": prod, "status": "verified",
+             "note": f"Govt estimate ({rel['release']})", "source": rel["source_url"]},
+            {"key": "exports", "lakh_t": exp, "status": "verified" if months == 12 else "partial",
+             "months": months, "last_month": last.isoformat() if last else None,
+             "note": "India-reported exports to the world, HS 070310 (fresh)", "source": "UN Comtrade"},
+            {"key": "losses", "lakh_t": loss, "status": "estimated",
+             "note": f"{LOSS_PCT}% of production (NABCONS 2022 study); storage losses in chawls can be higher",
+             "source": LOSS_SOURCE},
+        ]
+        avail = round(prod - (exp or 0) - loss, 2)
+        if hh:
+            lines.append({"key": "household", "lakh_t": hh["lakh_t"], "status": "estimated",
+                          "note": f"Household consumption from MoSPI survey {hh['year']}, carried forward unchanged",
+                          "source": hh["source"]})
+            other = round(avail - hh["lakh_t"], 2)
+            lines.append({"key": "other", "lakh_t": other, "status": "residual",
+                          "note": "Left over: hotels and restaurants, processing, seed, change in stocks, and errors "
+                                  "in the other lines"})
+        out.append({"crop_year": cy, "lines": lines, "available_after_exports_losses": avail,
+                    "cover_ratio": round(avail / hh["lakh_t"], 2) if hh else None})
+    return {"commodity": "onion", "unit": "lakh tonnes", "crop_year_months": "July-June", "years": out,
+            "imports_note": "Imports are small (tens of thousands of tonnes in a year) and are not counted.",
+            "not_public": ["opening and closing stocks (farm chawls and trader stores)", "processing use"]}
+
+
+@router.get("/onion/balance")
+def onion_balance(conn=Depends(get_conn)):
+    return balance(conn)
+
+
+def cold_storage(seed_dir: Path = SEED_DIR) -> dict:
+    p = seed_dir / "cold_storage_capacity.csv"
+    with open(p, encoding="utf-8") as f:
+        data = list(csv.DictReader(f))
+    names = _state_names(seed_dir)
+    years = sorted({int(r["year"]) for r in data})
+    by: dict[str, dict[int, int]] = {}
+    for r in data:
+        by.setdefault(r["geo"], {})[int(r["year"])] = int(r["capacity_t"])
+    latest, first = years[-1], years[0]
+    states = [{"geo": g, "name": names.get(g, g), "capacity_lakh_t": round(v[latest] / 1e5, 2),
+               "change_pct": _chg(v.get(latest), v.get(first))}
+              for g, v in by.items() if g != "IN" and v.get(latest)]
+    states.sort(key=lambda x: -x["capacity_lakh_t"])
+    return {"year": latest, "since": first, "india_lakh_t": round(by["IN"][latest] / 1e5, 2),
+            "india_history": [{"year": y, "capacity_lakh_t": round(by["IN"][y] / 1e5, 2)} for y in years],
+            "states": states,
+            "note": "Cold stores hold mostly potato; onion is kept in ventilated farm stores (kanda chawl) that these "
+                    "figures do not count.",
+            "source": data[0]["source_url"]}
+
+
+@router.get("/storage/cold")
+def storage():
+    return cold_storage()
 
 
 @router.get("/{commodity}")

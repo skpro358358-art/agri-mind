@@ -138,6 +138,10 @@ def export(out: Path, conn, client: TestClient) -> dict:
             if d.get("iso3"):
                 e.get(f"/v1/exports/{c}/countries/{d['iso3']}")
         stats[c] = {"markets": len(ids), "forecasts": nf, "advisor": na}
+    for st in states:
+        e.get("/v1/weather", {"state": st["code"]})       # 404 (not saved) where we have no weather points
+    e.get("/v1/supply/onion/balance")
+    e.get("/v1/supply/storage/cold")
     e.save("advisor_notes.json", NOTE)
     with conn.cursor() as cur:
         cur.execute("SELECT max(price_date) FROM mkt.market_prices")

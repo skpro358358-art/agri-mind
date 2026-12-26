@@ -205,3 +205,18 @@ export interface Accuracy {
   live: { scored: number; by_horizon: AccuracyRow[]; by_market: (AccuracyRow & { market_id: number; market: string })[] };
   backtest: { updated: string; by_horizon: (AccuracyRow & { champion: string })[] } | null;
 }
+
+export type RainCategory = "large_excess" | "excess" | "normal" | "deficient" | "large_deficient" | "no_rain" | "dry_season" | "no_normal";
+export interface RainWindow { rain_mm: number; normal_mm: number | null; departure_pct: number | null; category: RainCategory; from?: string }
+export interface DistrictWeather {
+  district: string; points: string[]; observed_to: string;
+  last_7_days: RainWindow; last_30_days: RainWindow; season: RainWindow; max_temp_30d_c: number | null;
+  forecast: { days: number; rain_mm: number; rainy_days: number; heavy_rain_days: string[]; very_hot_days: string[]; max_temp_c: number | null };
+}
+export interface WeatherReport {
+  state: string; observed_to: string; forecast_issued: string | null;
+  thresholds: { very_hot_c: number; heavy_rain_mm: number; rainy_day_mm: number }; source: string; districts: DistrictWeather[];
+}
+export interface BalanceLine { key: "production" | "exports" | "losses" | "household" | "other"; lakh_t: number | null; status: "verified" | "partial" | "estimated" | "residual"; months?: number; note: string; source?: string }
+export interface OnionBalance { unit: string; years: { crop_year: string; lines: BalanceLine[]; available_after_exports_losses: number; cover_ratio: number | null }[]; not_public: string[] }
+export interface ColdStorage { year: number; since: number; india_lakh_t: number; india_history: { year: number; capacity_lakh_t: number }[]; states: { geo: string; name: string; capacity_lakh_t: number; change_pct: number | null }[]; note: string; source: string }
