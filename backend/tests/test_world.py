@@ -87,6 +87,7 @@ def test_competitor_shares_world_and_costs():
             for m in range(1, 13):                          # 2025: India 20, Pakistan 20 (share rose from 50% to 75%)
                 d = date(2025, m, 1)
                 rows += [(d, "IND", "ARE", 20e6, 6e6), (d, "PAK", "ARE", 20e6, 5e6)]
+            rows += [(date(2024, 12, 1), "IND", "ARE", 99e6, 1e6)]   # India-only month (no competitor data): ignored
             cur.executemany("""INSERT INTO ext.trade_flows (period_month, reporter_iso3, partner_iso3, hs_code, flow,
                                qty_kg, value_usd, source_id) VALUES (%s,%s,%s,'070310','EXPORT',%s,%s,%s)""",
                             [(*r, sid) for r in rows])
@@ -101,6 +102,7 @@ def test_competitor_shares_world_and_costs():
         c = competitors(conn)
         uae = next(b for b in c["buyers"] if b["iso3"] == "ARE")
         assert (uae["india_share_pct"], uae["india_prev_share_pct"]) == (75.0, 50.0)
+        assert (c["months"], c["prev_months"]) == (12, 12)
         assert uae["origins"][0]["iso3"] == "IND" and uae["origins"][0]["usd_per_kg"] == 0.3
         assert c["india_imports"]["tonnes"] == 2000 and "China" in c["not_reporting"]
         w = world_onion(conn)
@@ -109,3 +111,26 @@ def test_competitor_shares_world_and_costs():
         k = costs(conn)
         assert k["usd_inr"]["rate"] == 86.0 and k["usd_inr"]["aed_inr"] == round(86 / 3.6725, 4)
         assert {d["city"] for d in k["diesel"]} == {"Delhi", "Mumbai"} and k["freight_rs_per_tonne_km"]["average"] == 3.78
+
+
+@pytestmark_db
+def test_no_year_earlier_share_until_competitor_history_arrives():
+    from app.api.world import competitors
+    from app.pipeline import load as L
+    from app.pipeline.ext_load import seed_phase2
+    with fresh_db("agrimind_test_world2") as conn:
+        L.seed_reference(conn)
+        seed_phase2(conn)
+        with conn.cursor() as cur:
+            sid = L.source_id(cur, "comtrade")
+            rows = [(date(2025, m, 1), "IND", "ARE", 20e6, 6e6) for m in range(1, 13)]           # India only
+            rows += [(date(2026, m, 1), r, "ARE", q, q * 0.3) for m in range(3, 13) for r, q in (("IND", 30e6), ("PAK", 10e6))]
+            rows += [(date(2026, m, 1), "IND", "ARE", 30e6, 9e6) for m in (1, 2)]                 # India only
+            cur.executemany("""INSERT INTO ext.trade_flows (period_month, reporter_iso3, partner_iso3, hs_code, flow,
+                               qty_kg, value_usd, source_id) VALUES (%s,%s,%s,'070310','EXPORT',%s,%s,%s)""",
+                            [(*r, sid) for r in rows])
+        conn.commit()
+        c = competitors(conn)
+        uae = next(b for b in c["buyers"] if b["iso3"] == "ARE")
+        assert (c["months"], c["prev_months"]) == (10, 0) and c["from"] == "2026-03-01"
+        assert uae["india_share_pct"] == 75.0 and uae["india_prev_share_pct"] is None

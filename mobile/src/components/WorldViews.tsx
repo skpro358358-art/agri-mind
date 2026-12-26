@@ -32,8 +32,9 @@ export function CompetitorsView() {
         <Card key={b.iso3}>
           <H2>{b.iso3 === "WLD" ? t("worldMarket") : b.name}</H2>
           {b.india_share_pct != null ? (
-            <Text style={s.lead}>{t("indiaShare", { v: pct(b.india_share_pct, 0).replace("+", ""),
-              p: b.india_prev_share_pct != null ? pct(b.india_prev_share_pct, 0).replace("+", "") : "–" })}</Text>
+            <Text style={s.lead}>{b.india_prev_share_pct != null
+              ? t("indiaShare", { v: `${Math.round(b.india_share_pct)}%`, p: `${Math.round(b.india_prev_share_pct)}%` })
+              : t("indiaShareNow", { v: `${Math.round(b.india_share_pct)}%` })}</Text>
           ) : null}
           {b.origins.map((o) => (
             <View key={o.iso3} style={s.row}>
@@ -49,7 +50,7 @@ export function CompetitorsView() {
         </Card>
       ))}
       <Card>
-        <P>{t("indiaImports", { n: n0(d.india_imports.tonnes) })}</P>
+        {d.india_imports.tonnes ? <P>{t("indiaImports", { n: n0(d.india_imports.tonnes) })}</P> : null}
         <P>{t("dehydrated", { n: n0(d.india_dehydrated_exports.tonnes) })}</P>
       </Card>
       <P muted>{t("notReporting")} {t("sourceLine", { src: "UN Comtrade", date: monthYear(d.to, lang) })}</P>

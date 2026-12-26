@@ -27,6 +27,7 @@ NOT_REPORTING = ["China", "Iran"]
 # 55-tonne trailer 1.51, light commercial vehicle 11.03.
 FREIGHT = {"average": 3.78, "heavy_trailer": 1.51, "light_truck": 11.03,
            "source": "https://ncaer.org/logistics-dashboard/", "study": "NCAER/DPIIT logistics cost study, 2025"}
+MIN_PREV_MONTHS = 10   # a year-earlier share is shown only when competitor reports cover most of that year
 ROAD_FACTOR = 1.3      # road distance ~ 1.3 x straight-line distance (a common planning ratio; an estimate)
 
 
@@ -46,11 +47,19 @@ def competitors(conn=Depends(get_conn)):
         if last is None:
             raise HTTPException(404, "Competitor trade data not loaded yet")
         start, prev_start = _months_back(last, 11), _months_back(last, 23)
+        # only months for which competitor reports are loaded (they arrive a few months a day), so India's months
+        # never stand alone and inflate its share
+        cur.execute("""SELECT DISTINCT period_month FROM ext.trade_flows WHERE hs_code='070310' AND flow='EXPORT'
+                       AND reporter_iso3 = ANY(%s) AND reporter_iso3 <> 'IND' AND period_month BETWEEN %s AND %s""",
+                    (ORIGINS, prev_start, last))
+        covered = sorted(r[0] for r in cur.fetchall())
+        recent_m = [m for m in covered if m >= start]
+        prev_m = [m for m in covered if m < start]
         cur.execute("""SELECT partner_iso3, reporter_iso3, period_month >= %s AS recent, sum(qty_kg) / 1000.0,
                               sum(value_usd), count(DISTINCT period_month)
                        FROM ext.trade_flows WHERE hs_code='070310' AND flow='EXPORT' AND reporter_iso3 = ANY(%s)
-                         AND partner_iso3 = ANY(%s) AND period_month BETWEEN %s AND %s
-                       GROUP BY 1, 2, 3""", (start, ORIGINS, BUYERS + ["WLD"], prev_start, last))
+                         AND partner_iso3 = ANY(%s) AND period_month = ANY(%s)
+                       GROUP BY 1, 2, 3""", (start, ORIGINS, BUYERS + ["WLD"], covered))
         rows = cur.fetchall()
         cur.execute("SELECT iso3, name FROM ref.countries")
         names = dict(cur.fetchall())
@@ -74,7 +83,8 @@ def competitors(conn=Depends(get_conn)):
         if b not in data:
             continue
         rec, prev = data[b]["recent"], data[b]["prev"]
-        sr, sp = share(rec), share(prev)
+        sr = share(rec)
+        sp = share(prev) if len(prev_m) >= MIN_PREV_MONTHS else {}
         origins = sorted(({"iso3": o, "name": names.get(o, o), "tonnes": round(x["t"]),
                            "usd_per_kg": round(x["usd"] / (x["t"] * 1000), 3) if x["t"] else None,
                            "share_pct": sr.get(o), "prev_share_pct": sp.get(o), "months": x["months"]}
@@ -87,8 +97,9 @@ def competitors(conn=Depends(get_conn)):
         t, v, n = india_other.get(key, (None, None, 0))
         return {"tonnes": round(float(t)) if t is not None else None, "usd": round(float(v)) if v is not None else None,
                 "months": n}
-    return {"commodity": "onion", "hs_code": "070310", "from": start.isoformat(), "to": last.isoformat(),
-            "prev_from": prev_start.isoformat(), "buyers": buyers,
+    return {"commodity": "onion", "hs_code": "070310",
+            "from": (recent_m[0] if recent_m else start).isoformat(), "to": last.isoformat(),
+            "months": len(recent_m), "prev_months": len(prev_m), "prev_from": prev_start.isoformat(), "buyers": buyers,
             "india_imports": other(("070310", "IMPORT")), "india_dehydrated_exports": other(("071220", "EXPORT")),
             "not_reporting": NOT_REPORTING,
             "note": "Exporters' own monthly reports to UN Comtrade (mirror data). Buyers' totals here count only the "
