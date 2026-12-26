@@ -329,7 +329,7 @@ def extra_todo(tried: set[date], today: date, per_run: int = EXTRA_PER_RUN) -> l
 def comtrade_extra(conn, ct, today: date, per_run: int = EXTRA_PER_RUN) -> dict:
     from app.pipeline import ext_load as X
     out = {}
-    for name, hs, reporters, flow, partners in EXTRA_PULLS:
+    for name, hs, reporters, trade_flow, partners in EXTRA_PULLS:
         with conn.cursor() as cur:
             cur.execute("""SELECT params->>'month' FROM raw.ingestion_runs
                            WHERE flow_name='comtrade_extra' AND status='SUCCESS' AND params->>'pull'=%s""", (name,))
@@ -340,7 +340,7 @@ def comtrade_extra(conn, ct, today: date, per_run: int = EXTRA_PER_RUN) -> dict:
                 run = L.start_run(cur, "comtrade", "comtrade_extra", {"pull": name, "month": month.isoformat()})
             conn.commit()
             try:
-                k = X.load_trade(conn, ct.query(month, hs, reporters, flow, partners))["loaded"]
+                k = X.load_trade(conn, ct.query(month, hs, reporters, trade_flow, partners))["loaded"]
                 status, err = "SUCCESS", None
                 n, done = n + k, done + 1
             except Exception as e:  # noqa: BLE001 - recorded; the month is retried on a later run

@@ -47,3 +47,11 @@ def test_detail_by_market_and_big_moves():
     bm = d["by_horizon"][0]["big_moves"]
     assert bm["n"] == 40 and bm["share_pct"] == 25.0 and bm["WAPE"] < bm["WAPE_no_change"]
     assert set(d["by_market"]) == {1, 2} and d["by_market"][1]["30"]["n"] == 80
+
+
+def test_ablation_decision_rule():
+    from app.ml.ablation import decide
+    base = {15: 17.0, 30: 22.0, 60: 28.0, 90: 34.0}
+    assert decide(base, {15: 17.1, 30: 22.8, 60: 28.1, 90: 34.0})["keep"]          # 3.5% better at 30 days
+    assert not decide(base, {15: 17.0, 30: 22.1, 60: 28.0, 90: 34.0})["keep"]      # noise
+    assert not decide(base, {15: 16.5, 30: 23.0, 60: 28.0, 90: 34.0})["keep"]      # helps 30 but hurts 15 by 3%
