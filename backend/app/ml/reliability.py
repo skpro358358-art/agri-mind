@@ -20,11 +20,12 @@ from app.ml.direction import STABLE_BAND, classify
 
 MIN_ROWS = 500
 # Band calibration: where the champion's 80% band held fewer than BAND_MIN_COVER% of actual prices in the backtest,
-# widen each side of the band (on the log scale around P50) just enough that 10% of past prices fall outside it.
-# Widen only, never narrow, and at most BAND_MAX_SCALE x: the backtest has few start dates, and in Dec 2026 the
-# shortfall at 60-90 days was almost entirely on the upper side (prices rising more than forecast).
+# move each edge out by a fixed margin (on the log scale) just big enough that 10% of past prices fell beyond it.
+# A fixed margin, not a multiple of the band's width: on 27 Dec 2026 a 1.75x multiple turned an already wide 60-day
+# band into "up to 4x the middle forecast". Widen only, never narrow, at most BAND_MAX_ADD (log units, = x1.5).
+# In Dec 2026 the shortfall at 60-90 days was almost entirely on the upper side (prices rising more than forecast).
 BAND_MIN_COVER = 77.0
-BAND_MAX_SCALE = 2.0
+BAND_MAX_ADD = 0.405
 # Multi-day calls above ~85% rest on very few independent episodes: in the Dec 2026 onion backtest, 14-day calls
 # stated >= 95% were right 92-94% of the time, but nearly all came from two windows (late Dec 2024, Apr 2026)
 # where every market moved together. Two episodes can't support "92%" to a farmer, so we cap until history grows.
@@ -92,20 +93,21 @@ def band_scales(g: pd.DataFrame) -> dict:
     cover = float(100 * ((g["actual"] >= g["p10"]) & (g["actual"] <= g["p90"])).mean())
     if cover >= BAND_MIN_COVER:
         return {}
-    lo = float(np.clip(np.quantile(-d / wl, 0.9), 1.0, BAND_MAX_SCALE))
-    hi = float(np.clip(np.quantile(d / wu, 0.9), 1.0, BAND_MAX_SCALE))
-    lo_c = g["p50"] * np.exp(-lo * wl)
-    hi_c = g["p50"] * np.exp(hi * wu)
+    lo_add = float(np.clip(np.quantile(-d - wl, 0.9), 0.0, BAND_MAX_ADD))
+    hi_add = float(np.clip(np.quantile(d - wu, 0.9), 0.0, BAND_MAX_ADD))
+    lo_c = g["p10"] * np.exp(-lo_add)
+    hi_c = g["p90"] * np.exp(hi_add)
     after = float(100 * ((g["actual"] >= lo_c) & (g["actual"] <= hi_c)).mean())
-    return {"lo": round(lo, 3), "hi": round(hi, 3), "coverage_before": round(cover, 1), "coverage_after": round(after, 1)}
+    return {"lo_add": round(lo_add, 4), "hi_add": round(hi_add, 4), "coverage_before": round(cover, 1),
+            "coverage_after": round(after, 1)}
 
 
 def widen(rel: dict | None, target: str, horizon: int, p10: float, p50: float, p90: float) -> tuple[float, float]:
     """Calibrated P10/P90 for display; unchanged where the backtest needed no widening."""
     b = (rel or {}).get(target, {}).get(str(int(horizon)), {}).get("band")
-    if not b or p10 <= 0 or p50 <= 0 or p90 <= 0:
+    if not b or "hi_add" not in b or p10 <= 0 or p50 <= 0 or p90 <= 0:
         return p10, p90
-    return p50 * (p10 / p50) ** b["lo"], p50 * (p90 / p50) ** b["hi"]
+    return p10 * float(np.exp(-b["lo_add"])), p90 * float(np.exp(b["hi_add"]))
 
 
 def table(pred: pd.DataFrame, champions: pd.DataFrame, bins=(0, .2, .4, .6, .8, 1.0001)) -> pd.DataFrame:

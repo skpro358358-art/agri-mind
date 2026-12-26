@@ -25,10 +25,12 @@ def test_band_widens_only_the_side_that_misses():
     actual = p50 * np.exp(rng.normal(0.15, 0.2, n))          # prices end higher than forecast
     g = pd.DataFrame({"actual": actual, "p10": 80.0, "p50": p50, "p90": 125.0})
     b = band_scales(g)
-    assert b["lo"] == 1.0 and b["hi"] > 1.2 and b["coverage_after"] > b["coverage_before"]
+    assert b["lo_add"] == 0.0 and 0.05 < b["hi_add"] <= 0.405 and b["coverage_after"] > b["coverage_before"]
     rel = {"price": {"60": {"band": b}}}
     lo, hi = widen(rel, "price", 60, 80.0, 100.0, 125.0)
-    assert lo == 80.0 and hi > 125.0
+    assert lo == 80.0 and 125.0 < hi <= 125.0 * 1.5
+    wide = widen(rel, "price", 60, 50.0, 100.0, 300.0)[1]
+    assert wide <= 300.0 * 1.5 + 1e-9                                            # a margin, not a multiple of width
     assert widen(rel, "price", 30, 80.0, 100.0, 125.0) == (80.0, 125.0)         # no calibration for that horizon
     ok = pd.DataFrame({"actual": p50 * np.exp(rng.normal(0, 0.1, n)), "p10": 80.0, "p50": p50, "p90": 125.0})
     assert band_scales(ok) == {}                                                  # already covers: unchanged

@@ -1976,8 +1976,8 @@
     ]
    },
    "band": {
-    "lo": 1.0,
-    "hi": 1.75,
+    "lo_add": 0.0,
+    "hi_add": 0.2263,
     "coverage_before": 71.3,
     "coverage_after": 85.3
    }
@@ -2578,8 +2578,8 @@
     ]
    },
    "band": {
-    "lo": 1.0,
-    "hi": 1.449,
+    "lo_add": 0.0,
+    "hi_add": 0.2215,
     "coverage_before": 75.4,
     "coverage_after": 86.1
    }
