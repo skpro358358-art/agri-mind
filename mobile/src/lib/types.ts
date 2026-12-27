@@ -276,8 +276,25 @@ export interface BufferSeason {
   season: string; target: BufferFig | null; procured: BufferFig | null; procurement_price: BufferFig[];
   release_start: BufferFig | null; released: BufferFig[]; retail_price: BufferFig[]; transport: BufferFig[];
   loss: BufferFig | null; left_estimate: BufferFig | null;
+  account?: BufferMonth[]; movements?: BufferMove[];
 }
-export interface GovBuffer { commodity: string; seasons: BufferSeason[]; note: string; source: string }
+/** Government stock account (account G): reported procurement - releases - losses, Agri Mind calculation. */
+export interface BufferMonth {
+  month: string; procured: number; released: number; lost: number; balance: number; last_report: string | null;
+  release_started: boolean; release_reported: boolean;
+}
+export interface BufferMove {
+  kind: "RAIL_RAKE" | "RAIL_SEASON" | "ROAD_SEASON"; date: string; origin: string | null; destination: string | null;
+  quantity_t: number | null; rakes: number | null; wagons: number | null; status: "arrived" | "dispatched" | "planned" | "cumulative";
+  description: string; source_url: string; confidence: "high" | "medium" | "low";
+}
+export interface GovBuffer { commodity: string; seasons: BufferSeason[]; note: string; source: string; account_note?: string }
+export interface OnionStorageRow {
+  geo: string; storage_type: string; measure: "capacity" | "capacity_added" | "capacity_planned" | "quantity_stored";
+  quantity_t: number; units: number | null; period: string; as_of: string; status: string; description: string;
+  source_url: string; confidence: "high" | "medium" | "low";
+}
+export interface OnionStorage { commodity: string; rows: OnionStorageRow[]; note: string }
 
 export interface DistrictStatRow { taluka: string | null; season: string; crop_year: string; measure: "area_final" | "area_planted" | "area_normal" | "production" | "yield"; value: number; unit: string; stage: string; as_of: string | null; source_url: string; note: string | null; confidence: "high" | "medium" | "low" }
 export interface DistrictStats { state: string; districts: { district: string; rows: DistrictStatRow[] }[]; note: string }

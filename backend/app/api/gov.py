@@ -4,6 +4,9 @@ Announced targets are kept apart from actual procurement, and release starts and
 reported. "Left in the buffer" is never official: it is procurement minus the releases and losses reported so far,
 labelled as an Agri Mind estimate and dated, because later releases are usually not published.
 
+Each season also carries the monthly government stock account (est.stock_accounts, account G, app.est.stock_g) and
+the buffer's rail and road movements (ext.logistics_flows), which are part of releases and never subtracted again.
+
   GET /v1/gov/onion/buffer
 """
 from __future__ import annotations
@@ -86,9 +89,33 @@ def buffer(conn=Depends(get_conn)):
         cur.execute(f"SELECT {cols} FROM ext.gov_stock_movements ORDER BY as_of")
         names = [d.name for d in cur.description]
         stock = [dict(zip(names, r, strict=True)) for r in cur.fetchall()]
+        cur.execute("""SELECT season, month, procured_cum_t::float, released_cum_t::float, lost_cum_t::float,
+                              closing_t::float, last_report, inputs->>'release_started', inputs->>'release_reported'
+                       FROM est.stock_accounts WHERE account='G' AND geo='IN' ORDER BY season, month""")
+        acc = defaultdict(list)
+        for se, m, p, r, lo, c, lr, st, rr in cur.fetchall():
+            acc[se].append({"month": m.isoformat()[:7], "procured": p, "released": r, "lost": lo, "balance": c,
+                            "last_report": lr.isoformat() if lr else None, "release_started": st == "true",
+                            "release_reported": rr == "true"})
+        cur.execute("""SELECT season, kind, event_date, origin, destination, quantity_t::float, rakes, wagons, status,
+                              description, source_url, source_key
+                       FROM ext.logistics_flows WHERE commodity='onion' AND is_buffer ORDER BY event_date""")
+        moves = defaultdict(list)
+        for se, k, d, o, de, q, rk, w, st, desc, url, sk in cur.fetchall():
+            moves[se].append({"kind": k, "date": d.isoformat(), "origin": o, "destination": de, "quantity_t": q,
+                              "rakes": rk, "wagons": w, "status": st, "description": desc, "source_url": url,
+                              "confidence": conf.get(sk, "low")})
     if not proc and not stock:
         raise HTTPException(404, "No buffer data yet")
-    return {"commodity": "onion", "seasons": seasons(proc, stock, conf),
+    ss = seasons(proc, stock, conf)
+    for x in ss:
+        x["account"] = acc.get(x["season"], [])
+        x["movements"] = moves.get(x["season"], [])
+    return {"commodity": "onion", "seasons": ss,
+            "account_note": "Monthly balance = procurement reported so far - releases reported - losses reported "
+                            "(Agri Mind calculation, not an official stock figure). Releases and losses are usually "
+                            "reported late or not at all, so once a release is under way the real stock is likely "
+                            "lower than this balance.",
             "note": "Price Stabilisation Fund onion buffer, bought and sold by NAFED and NCCF for the Department of "
                     "Consumer Affairs. Targets are announcements, not purchases. 'Left in the buffer' is an Agri Mind "
                     "estimate from the releases reported so far.",

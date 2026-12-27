@@ -21,6 +21,7 @@ from app.ml.evaluate import BacktestConfig, metrics, run_backtest
 ROOT = Path(__file__).resolve().parents[3]
 GROUPS = {
     "govt_buffer": ["buffer_release_active", "buffer_release_lmt", "buffer_procured_lmt"],
+    "govt_stock_account": ["buffer_left_lmt"],
     "production_estimates": ["prod_estimate_yoy"],
     "export_policy": ["export_ban", "export_duty_pct", "mep_usd", "days_since_policy_change"],
 }
@@ -52,15 +53,22 @@ def main(argv=None):
     ap.add_argument("--last-origin", default="2026-09-01")
     ap.add_argument("--step", type=int, default=120)
     ap.add_argument("--groups", default=",".join(GROUPS))
+    ap.add_argument("--against-current", action="store_true",
+                    help="compare the served input set with and without each group (for new inputs), instead of "
+                         "every input with and without it")
+    ap.add_argument("--out", default=None, help="output file (default reports/ablation_<crop>.json)")
     a = ap.parse_args(argv)
     import app.ml.dataset as D
-    D.DISABLED_FEATURES, D.MIN_HORIZON = set(), {}   # test every input, including ones switched off by an earlier test
+    current = set(D.DISABLED_FEATURES)
+    if not a.against_current:
+        D.DISABLED_FEATURES, D.MIN_HORIZON = set(), {}   # test every input, including ones switched off by an earlier test
     df, _ = db_dataset(date.fromisoformat(a.start), today_ist(), a.commodity, a.max_tier)
     cfg = BacktestConfig(a.first_origin, a.last_origin, a.step, horizons=HORIZONS, targets=("price",),
                          challengers=False)
-    base = wape(df, cfg)
+    base = wape(df, cfg) if not a.against_current else None
     out = {"date": today_ist().isoformat(), "commodity": a.commodity, "max_tier": a.max_tier, "model": "lightgbm",
            "folds": f"{a.first_origin}..{a.last_origin} every {a.step} days", "wape_all_inputs": base,
+           "mode": "served inputs with/without each group" if a.against_current else "all inputs with/without each group",
            "rule": f"keep if WAPE improves >= {KEEP_GAIN:.0%} at a horizon and is not worse > {MAX_LOSS:.0%} at any",
            "groups": {}}
     for g in a.groups.split(","):
@@ -68,10 +76,19 @@ def main(argv=None):
         if not cols:
             out["groups"][g] = {"skipped": "no such columns"}
             continue
-        w = wape(df.drop(columns=cols), cfg)
-        out["groups"][g] = {"columns": cols, "wape_without": w, **decide(base, w)}
+        if a.against_current:
+            D.DISABLED_FEATURES = current - set(cols)
+            b = wape(df, cfg)
+            D.DISABLED_FEATURES = current | set(cols)
+            w = wape(df, cfg)
+            D.DISABLED_FEATURES = current
+            out["groups"][g] = {"columns": cols, "wape_with": b, "wape_without": w, **decide(b, w)}
+            out["wape_all_inputs"] = out["wape_all_inputs"] or b     # input_tests reads the "with" WAPE from here
+        else:
+            w = wape(df.drop(columns=cols), cfg)
+            out["groups"][g] = {"columns": cols, "wape_without": w, **decide(base, w)}
         print(json.dumps({g: out["groups"][g]}), flush=True)
-    p = ROOT / "reports" / f"ablation_{a.commodity}.json"
+    p = Path(a.out) if a.out else ROOT / "reports" / f"ablation_{a.commodity}.json"
     p.write_text(json.dumps(out, indent=1))
     print(json.dumps(out, indent=1))
 

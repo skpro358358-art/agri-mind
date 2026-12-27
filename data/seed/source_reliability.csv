@@ -6,3 +6,6 @@ press,News report quoting a named official,press_quoting_official,medium,same da
 press_other,News report without a named official source,press_other,low,same day,Context only; never a model input on its own,2026-12-26
 agri_mind_estimate,Agri Mind calculation,agri_mind_estimate,low,—,Method and inputs stored with each row,2026-12-26
 des_apy,DES district area and production statistics (Ministry of Agriculture),official_final,high,1-2 years,Maharashtra onion only for 2003-04,2026-12-26
+air,All India Radio / newsonair (public broadcaster) quoting the Ministry,press_quoting_official,medium,same day,Public broadcaster; prefer the PIB release when one exists,2026-12-27
+journal,Peer-reviewed journal article,press_other,medium,1-3 years,Figures often cite state data without a dated official release,2026-12-27
+state_site,State government website,official_release,medium,undated,Pages often carry no date; recorded with the date checked,2026-12-27

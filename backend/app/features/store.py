@@ -45,6 +45,10 @@ def load_inputs(conn: psycopg.Connection, commodity: str, start: date, end: date
     if commodity == "onion":          # the PSF buffer is onion only
         buffer = _df(conn, """SELECT season, as_of, quantity_t::float FROM ext.gov_procurement
                               WHERE event = 'PROCUREMENT' AND status = 'actual' AND quantity_t IS NOT NULL""")
+    accounts = None
+    if commodity == "onion":
+        q = ("SELECT season, agency, event, status, quantity_t::float, as_of, COALESCE(seed_key, source_url) AS key FROM ")
+        accounts = (_df(conn, q + "ext.gov_procurement"), _df(conn, q + "ext.gov_stock_movements"))
     production = None
     hp = Path(__file__).resolve().parents[3] / "data" / "seed" / "hort_estimates.csv"
     if hp.exists():
@@ -59,7 +63,7 @@ def load_inputs(conn: psycopg.Connection, commodity: str, start: date, end: date
         if c in fc:
             fc[c] = fc[c].astype(float)
     return {"prices": prices, "events": events, "weather_obs": weather, "weather_fc": fc, "catchments": catchments, "trade": trade,
-            "buffer": buffer, "production": production}
+            "buffer": buffer, "production": production, "buffer_accounts": accounts}
 
 
 def _clean(v):

@@ -9,7 +9,7 @@ import { HttpError } from "@/lib/cache";
 import { dayMonth, pct } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { monthYear } from "@/lib/format";
-import type { BalanceLine, BufferFig, EwayFlow, NdviWindow, RainCategory, RainWindow } from "@/lib/types";
+import type { BalanceLine, BufferFig, BufferMonth, EwayFlow, NdviWindow, RainCategory, RainWindow } from "@/lib/types";
 import { useState } from "react";
 
 const fmt = (n: number | null | undefined, d = 1) => (n == null ? "–" : n.toLocaleString("en-IN", { maximumFractionDigits: d }));
@@ -279,10 +279,52 @@ export function BufferView() {
           {x.transport.map((f) => <Line key={f.as_of} label={t("bufferRail")} f={f} value={lakh(f.value)} />)}
           {x.loss ? <Line label={t("bufferLoss")} f={x.loss} value={lakh(x.loss.value)} /> : null}
           {x.left_estimate ? <Line label={t("bufferLeft")} f={x.left_estimate} value={lakh(x.left_estimate.value)} /> : null}
+          {x.account && x.account.length ? <AccountTable rows={x.account} /> : null}
+          {x.movements && x.movements.length ? (
+            <View style={{ marginTop: 8 }}>
+              <Text style={s.fcTitle}>{t("bufferMovesTitle")}</Text>
+              {x.movements.map((m, i) => (
+                <View key={i} style={s.balRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.balName}>{[m.origin, m.destination].filter(Boolean).join(" → ")}</Text>
+                    <Text style={s.small}>{dayMonth(m.date, lang)} {m.date.slice(0, 4)} · {t(`move_${m.status}`)}
+                      {m.rakes ? ` · ${t("moveRakes", { n: m.rakes })}` : ""} · {t(`conf_${m.confidence}`)}
+                      <Text style={{ color: C.green }} onPress={() => Linking.openURL(m.source_url)}> · {t("sourceLink")}</Text>
+                    </Text>
+                  </View>
+                  <Text style={s.mid}>{m.quantity_t != null ? `${fmt(m.quantity_t, 0)} t` : "–"}</Text>
+                </View>
+              ))}
+              <Text style={s.small}>{t("bufferMovesNote")}</Text>
+            </View>
+          ) : null}
         </Card>
       ))}
       <P muted>{r.data.note}</P>
+      {r.data.account_note ? <P muted>{r.data.account_note}</P> : null}
     </>
+  );
+}
+
+/** Monthly government stock balance: only months where a reported figure changed, plus the newest month. */
+function AccountTable({ rows }: { rows: BufferMonth[] }) {
+  const { t } = useSession();
+  const keep = rows.filter((m, i) => i === 0 || i === rows.length - 1 || m.procured !== rows[i - 1].procured
+    || m.released !== rows[i - 1].released || m.lost !== rows[i - 1].lost);
+  const last = rows[rows.length - 1];
+  return (
+    <View style={{ marginTop: 8 }}>
+      <Text style={s.fcTitle}>{t("bufferAccountTitle")}</Text>
+      {keep.map((m) => (
+        <View key={m.month} style={s.histRow}>
+          <Text style={s.histYear}>{m.month}</Text>
+          <Text style={[s.small, { flex: 1 }]}>{t("bufferAccountLine", { p: fmt(m.procured / 1e5, 2), r: fmt(m.released / 1e5, 2), l: fmt(m.lost / 1e5, 2) })}</Text>
+          <Text style={s.histVal}>{t("lakhT", { v: fmt(m.balance / 1e5, 2) })}</Text>
+        </View>
+      ))}
+      {last.last_report ? <Text style={s.small}>{t("bufferAccountAsOf", { d: last.last_report })}</Text> : null}
+      {last.release_started ? <Text style={[s.small, { color: C.warn }]}>{t("bufferAccountUpper")}</Text> : null}
+    </View>
   );
 }
 
@@ -351,7 +393,32 @@ export function StorageView() {
         <P muted>{t("lakhTonnes")} · {t("changeSince", { year: d.since })}</P>
       </Card>
       <P muted>{t("storageSource")}</P>
+      <OnionStorageCard />
     </>
+  );
+}
+
+/** Onion storage figures as published (mostly ventilated stores, not cold storage). Capacity is not stock. */
+function OnionStorageCard() {
+  const { t, lang } = useSession();
+  const o = useLoad(() => api.onionStorage());
+  if (!o.data) return null;
+  return (
+    <Card>
+      <H2>{t("onionStorageTitle")}</H2>
+      <P muted>{t("onionStorageNote")}</P>
+      {o.data.rows.map((x, i) => (
+        <View key={i} style={s.balRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.balName}>{x.geo} · {x.period}</Text>
+            <Text style={s.small}>{t(`storeMeasure_${x.measure}`)}{x.units ? ` · ${x.units.toLocaleString("en-IN")}` : ""} · {t(`conf_${x.confidence}`)} · {dayMonth(x.as_of, lang)} {x.as_of.slice(0, 4)}
+              <Text style={{ color: C.green }} onPress={() => Linking.openURL(x.source_url)}> · {t("sourceLink")}</Text>
+            </Text>
+          </View>
+          <Text style={s.mid}>{t("lakhT", { v: fmt(x.quantity_t / 1e5, 2) })}</Text>
+        </View>
+      ))}
+    </Card>
   );
 }
 

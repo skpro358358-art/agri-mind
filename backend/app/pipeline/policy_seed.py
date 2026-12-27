@@ -113,6 +113,46 @@ def mark(conn, sha: str):
     conn.commit()
 
 
+def load_logistics(conn, seed_dir) -> dict:
+    """logistics_flows.csv -> ext.logistics_flows; storage_capacity.csv -> ext.storage_capacity (upsert on seed key)."""
+    import csv
+    n = {"logistics": 0, "storage": 0}
+    with conn.cursor() as cur:
+        p = seed_dir / "logistics_flows.csv"
+        if p.exists():
+            with open(p, encoding="utf-8") as fh:
+                for r in csv.DictReader(fh):
+                    key = ":".join((r["kind"], r["event_date"], r["origin"], r["destination"], r["status"]))
+                    cur.execute("""INSERT INTO ext.logistics_flows (kind, event_date, season, origin, destination, quantity_t,
+                                       rakes, wagons, agency, status, is_buffer, description, source_url, source_key, seed_key)
+                                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                                   ON CONFLICT (seed_key) DO UPDATE SET quantity_t=EXCLUDED.quantity_t, rakes=EXCLUDED.rakes,
+                                       wagons=EXCLUDED.wagons, agency=EXCLUDED.agency, description=EXCLUDED.description,
+                                       source_url=EXCLUDED.source_url, source_key=EXCLUDED.source_key, season=EXCLUDED.season""",
+                                (r["kind"], r["event_date"], r["season"] or None, r["origin"] or None, r["destination"] or None,
+                                 float(r["quantity_t"]) if r["quantity_t"] else None, int(r["rakes"]) if r["rakes"] else None,
+                                 int(r["wagons"]) if r["wagons"] else None, r["agency"] or None, r["status"],
+                                 r["is_buffer"].lower() == "true", r["description"], r["source_url"], r["source_key"], key))
+                    n["logistics"] += 1
+        p = seed_dir / "storage_capacity.csv"
+        if p.exists():
+            with open(p, encoding="utf-8") as fh:
+                for r in csv.DictReader(fh):
+                    key = ":".join((r["geo"], r["storage_type"], r["measure"], r["period"], r["as_of"]))
+                    cur.execute("""INSERT INTO ext.storage_capacity (geo, storage_type, measure, quantity_t, units, period, as_of,
+                                       status, description, source_url, source_key, seed_key)
+                                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                                   ON CONFLICT (seed_key) DO UPDATE SET quantity_t=EXCLUDED.quantity_t, units=EXCLUDED.units,
+                                       description=EXCLUDED.description, source_url=EXCLUDED.source_url,
+                                       source_key=EXCLUDED.source_key, status=EXCLUDED.status""",
+                                (r["geo"], r["storage_type"], r["measure"], float(r["quantity_t"]),
+                                 int(r["units"]) if r["units"] else None, r["period"], r["as_of"], r["status"],
+                                 r["description"], r["source_url"], r["source_key"], key))
+                    n["storage"] += 1
+    conn.commit()
+    return n
+
+
 def main():
     from app.core.config import get_settings
     from app.features.store import build_and_store
@@ -124,6 +164,9 @@ def main():
                "district_stats": load_district_stats(conn, X.SEED_DIR)}
         from app.ml import input_tests
         out["input_tests"] = input_tests.load(conn)
+        out["logistics"] = load_logistics(conn, X.SEED_DIR)
+        from app.est import stock_g
+        out["stock_account_g_months"] = stock_g.run(conn)
         if needs_rebuild(conn, sha):
             out["features_rebuilt"] = build_and_store(conn, "onion", REBUILD_FROM, today_ist())
             mark(conn, sha)

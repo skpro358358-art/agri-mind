@@ -218,6 +218,27 @@ def onion_districts(state: str = "MH", conn=Depends(get_conn)):
                     "through newspapers, not final estimates."}
 
 
+@router.get("/onion/storage")
+def onion_storage(conn=Depends(get_conn)):
+    """Onion storage figures as published (ext.storage_capacity). Capacity is not stock: a full store and an empty one
+    have the same capacity, so these figures are never used as a stock estimate."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT source_key, confidence FROM ext.source_reliability")
+        conf = dict(cur.fetchall())
+        cur.execute("""SELECT geo, storage_type, measure, quantity_t::float, units, period, as_of, status, description,
+                              source_url, source_key FROM ext.storage_capacity WHERE commodity='onion'
+                       ORDER BY geo, as_of DESC""")
+        rows = [{"geo": g, "storage_type": t, "measure": m, "quantity_t": q, "units": u, "period": p,
+                 "as_of": a.isoformat(), "status": st, "description": d, "source_url": url,
+                 "confidence": conf.get(sk, "low")} for g, t, m, q, u, p, a, st, d, url, sk in cur.fetchall()]
+    if not rows:
+        raise HTTPException(404, "No storage figures yet")
+    return {"commodity": "onion", "rows": rows,
+            "note": "Published storage figures. Capacity is how much could be stored, not how much is stored now; "
+                    "'quantity stored' and 'capacity added' are shown as such. Figures come from different years and "
+                    "sources and are not added together."}
+
+
 @router.get("/storage/cold")
 def storage():
     return cold_storage()

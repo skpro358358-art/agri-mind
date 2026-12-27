@@ -1,0 +1,41 @@
+{
+ "date": "2026-12-27",
+ "commodity": "onion",
+ "max_tier": 2,
+ "model": "lightgbm",
+ "folds": "2024-01-01..2026-09-01 every 120 days",
+ "wape_all_inputs": {
+  "15": 17.876,
+  "30": 23.194,
+  "60": 31.879,
+  "90": 35.778
+ },
+ "mode": "served inputs with/without each group",
+ "rule": "keep if WAPE improves >= 2% at a horizon and is not worse > 1% at any",
+ "groups": {
+  "govt_stock_account": {
+   "columns": [
+    "buffer_left_lmt"
+   ],
+   "wape_with": {
+    "15": 17.876,
+    "30": 23.194,
+    "60": 31.879,
+    "90": 35.778
+   },
+   "wape_without": {
+    "15": 17.798,
+    "30": 22.935,
+    "60": 31.786,
+    "90": 38.267
+   },
+   "relative_gain_by_horizon": {
+    "15": -0.0044,
+    "30": -0.0113,
+    "60": -0.0029,
+    "90": 0.065
+   },
+   "keep": false
+  }
+ }
+}

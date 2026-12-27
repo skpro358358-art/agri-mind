@@ -59,7 +59,11 @@ def horizons_for(target: str, horizons=HORIZONS) -> tuple:
 #   (27 Dec 2026 re-test, reports/ablation_onion_2026-12-27_export90_*.json) LightGBM was 4.4% better but the served
 #   model (XGBoost) only 1.0% better, and the 90-day range held 73.6% of prices on the latest forecast dates instead
 #   of 81.0% (target 75-85%) -> off at 90 days too, for now.
-DISABLED_FEATURES = {"export_ban", "export_duty_pct", "mep_usd", "days_since_policy_change", "prod_estimate_yoy"}
+#   govt buffer reported balance (buffer_left_lmt, stage B, 27 Dec 2026): LightGBM 6.5% better at 90 days but 1.1%
+#   worse at 30. At 90 days alone the served XGBoost was 3.4% better, but the 90-day range held 74.2% of prices on the
+#   latest forecast dates (target 75-85%) -> off for now (reports/ablation_onion_2026-12-27_stock_account*.json).
+DISABLED_FEATURES = {"export_ban", "export_duty_pct", "mep_usd", "days_since_policy_change", "prod_estimate_yoy",
+                     "buffer_left_lmt"}
 # Inputs used only from a given horizon on (days), e.g. {"export_ban": 90}; none at present. Proposal rev. 2, 1.6.
 MIN_HORIZON: dict[str, int] = {}
 

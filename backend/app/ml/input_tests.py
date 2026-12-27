@@ -14,13 +14,14 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def rows(d: dict, source: str) -> list[tuple]:
     out = []
-    base = d.get("wape_all_inputs", {})
+    base = d.get("wape_all_inputs") or {}
     for g, r in d.get("groups", {}).items():
         if "wape_without" not in r:
             continue
         for h, w in r["wape_without"].items():
+            with_ = (r.get("wape_with") or base or {}).get(h)
             out.append((d["date"], d["commodity"], g, r.get("columns", []), d.get("model", "lightgbm"), d.get("folds", ""),
-                        d.get("max_tier"), int(h), base.get(h), w, r.get("relative_gain_by_horizon", {}).get(h),
+                        d.get("max_tier"), int(h), with_, w, r.get("relative_gain_by_horizon", {}).get(h),
                         r.get("keep"), d.get("rule"), source))
     return out
 

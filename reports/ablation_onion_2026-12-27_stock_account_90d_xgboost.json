@@ -1,0 +1,30 @@
+{
+ "date": "2026-12-27",
+ "commodity": "onion",
+ "max_tier": 2,
+ "model": "xgboost",
+ "folds": "2024-01-01..2026-09-01 every 120 days",
+ "horizons_tested": [
+  90
+ ],
+ "wape_all_inputs": {
+  "90": 34.56
+ },
+ "note": "Stage B check: government buffer reported balance added at 90 days only, all challenger models; served model compared",
+ "rule": "keep if WAPE improves >= 2% at a horizon and is not worse > 1% at any; 90-day range must hold 75-85% on the latest 3 forecast dates",
+ "groups": {
+  "govt_stock_account": {
+   "columns": [
+    "buffer_left_lmt"
+   ],
+   "wape_without": {
+    "90": 35.77
+   },
+   "relative_gain_by_horizon": {
+    "90": 0.0338
+   },
+   "keep": false
+  }
+ },
+ "decision": "not adopted: served XGBoost 3.4% better and gain over no change 24.3% (90% range 21.6-27.1%), but the 90-day range held 74.2% of prices on the latest 3 forecast dates vs 81.0% without (target 75-85%)"
+}

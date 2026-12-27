@@ -296,8 +296,10 @@ def production_features(dates: pd.DatetimeIndex, est: pd.DataFrame | None) -> pd
 def build(prices: pd.DataFrame, end: date, events: pd.DataFrame, weather_obs: pd.DataFrame | None = None,
           catchments: dict[int, dict[str, float]] | None = None, weather_fc: pd.DataFrame | None = None,
           trade: pd.DataFrame | None = None, subdiv: str | None = "MH",
-          buffer: pd.DataFrame | None = None, production: pd.DataFrame | None = None) -> pd.DataFrame:
-    """Returns long DataFrame: group_id, feature_date, <features...>."""
+          buffer: pd.DataFrame | None = None, production: pd.DataFrame | None = None,
+          buffer_accounts: tuple[pd.DataFrame, pd.DataFrame] | None = None) -> pd.DataFrame:
+    """Returns long DataFrame: group_id, feature_date, <features...>.
+    buffer_accounts: (procurement rows, stock movement rows) for the government stock account (app.est.stock_g)."""
     end_ts = pd.Timestamp(end)
     daily = group_daily(prices)
     frames = []
@@ -305,6 +307,13 @@ def build(prices: pd.DataFrame, end: date, events: pd.DataFrame, weather_obs: pd
     if production is not None and not daily.empty:
         span = pd.date_range(pd.to_datetime(daily["price_date"]).min(), end_ts, freq="D")
         prod = production_features(span, production)
+    left = None
+    if buffer_accounts is not None and not daily.empty and len(buffer_accounts[0]):
+        # government buffer reported balance (procured - released - lost reported so far in the season), lakh t;
+        # the same for every market, computed once. Starts switched off (app.ml.dataset.DISABLED_FEATURES).
+        from app.est.stock_g import balance_on
+        span = pd.date_range(pd.to_datetime(daily["price_date"]).min(), end_ts, freq="D")
+        left = (balance_on(*buffer_accounts, span) / 1e5).rename("buffer_left_lmt").to_frame()
     for gid, g in daily.groupby("group_id"):
         f = _series_features(g, end_ts)
         dates = f.index
@@ -313,6 +322,8 @@ def build(prices: pd.DataFrame, end: date, events: pd.DataFrame, weather_obs: pd
             f = f.join(buffer_features(dates, buffer))
         if prod is not None:
             f = f.join(prod.reindex(dates))
+        if left is not None:
+            f = f.join(left.reindex(dates))
         if weather_obs is not None and catchments and gid in catchments:
             f = f.join(weather_features(dates, weather_obs, catchments[gid], weather_fc))
         if trade is not None:
