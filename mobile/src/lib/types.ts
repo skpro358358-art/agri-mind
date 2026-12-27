@@ -48,6 +48,12 @@ export interface ForecastItem {
   summary?: string | null;
   prob_up?: number | null;
   prob_down?: number | null;
+  trust?: Trust | null;
+}
+/** How far a price forecast can be trusted, from the weekly backtest of this market and horizon. */
+export interface Trust {
+  measured: boolean; big_move: boolean; served?: "model" | "no_change"; error_pct?: number | null;
+  error_no_change_pct?: number | null; range_held_pct?: number | null; backtest_rows?: number; weak?: boolean;
 }
 export interface Forecast {
   issue_date: string;
@@ -205,10 +211,14 @@ export interface AccuracyRow {
 export interface BigMoveRow { horizon: number; champion: string; n: number; share_pct: number; WAPE: number | null; WAPE_no_change: number | null; coverage_80: number | null; direction_acc: number | null }
 export interface WeakMarket { market_id: number; market: string; n: number; WAPE: number; WAPE_no_change: number | null; coverage_80: number | null }
 export interface AccuracyDetail { big_move_pct: number; big_moves: BigMoveRow[]; weak_horizon: number; weak_markets: WeakMarket[]; markets_measured: number }
+/** Strict rule: a model is served only if it beats the best baseline by >= 2% with the 90% range above zero. */
+export interface RuleResult {
+  model_tested: string; served: "model" | "baseline"; gain_pct: number | null; gain_lo: number | null; gain_hi: number | null;
+}
 export interface Accuracy {
   commodity: string; as_of: string; days: number;
   live: { scored: number; by_horizon: AccuracyRow[]; by_market: (AccuracyRow & { market_id: number; market: string })[] };
-  backtest: { updated: string; by_horizon: (AccuracyRow & { champion: string })[]; detail?: AccuracyDetail | null } | null;
+  backtest: { updated: string; by_horizon: (AccuracyRow & { champion: string; rule?: RuleResult })[]; detail?: AccuracyDetail | null } | null;
 }
 
 export type RainCategory = "large_excess" | "excess" | "normal" | "deficient" | "large_deficient" | "no_rain" | "dry_season" | "no_normal";

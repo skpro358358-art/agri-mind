@@ -1,0 +1,33 @@
+{
+ "date": "2026-12-27",
+ "commodity": "onion",
+ "max_tier": 2,
+ "model": "lightgbm",
+ "folds": "2024-01-01..2026-09-01 every 120 days",
+ "horizons_tested": [
+  90
+ ],
+ "wape_all_inputs": {
+  "90": 36.31
+ },
+ "note": "Stage A check: export-policy inputs added at 90 days only (govt buffer on, production estimate off); same folds as the 27 Dec weekly backtest",
+ "rule": "keep if WAPE improves >= 2% at a horizon and is not worse > 1% at any",
+ "groups": {
+  "export_policy": {
+   "columns": [
+    "export_ban",
+    "export_duty_pct",
+    "mep_usd",
+    "days_since_policy_change"
+   ],
+   "wape_without": {
+    "90": 37.99
+   },
+   "relative_gain_by_horizon": {
+    "90": 0.0442
+   },
+   "keep": false
+  }
+ },
+ "decision": "not adopted: served 90-day model (XGBoost) only 1.0% better, below the 2% bar; 90-day range held 73.6% of prices on the latest 3 forecast dates with these inputs vs 81.0% without (target 75-85%)"
+}

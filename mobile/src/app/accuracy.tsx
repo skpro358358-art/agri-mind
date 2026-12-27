@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { HttpError } from "@/lib/cache";
 import { dayMonth } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import type { Accuracy, AccuracyRow } from "@/lib/types";
+import type { Accuracy, AccuracyRow, RuleResult } from "@/lib/types";
 
 const METHOD: Record<string, string> = {
   persistence: "No change", seasonal_naive: "Last year's pattern", lightgbm: "LightGBM", xgboost: "XGBoost",
@@ -29,7 +29,7 @@ export default function AccuracyScreen() {
     </Screen>
   );
 
-  function Row({ r, label, method }: { r: AccuracyRow; label: string; method?: string }) {
+  function Row({ r, label, method, rule }: { r: AccuracyRow; label: string; method?: string; rule?: RuleResult }) {
     const better = r.MAPE != null && r.MAPE_no_change != null && r.MAPE < r.MAPE_no_change;
     return (
       <View style={s.row}>
@@ -39,6 +39,11 @@ export default function AccuracyScreen() {
         </Text>
         <Text style={s.muted}>{t("accDetail", { c: r.coverage_80 ?? "–", d: r.direction_acc ?? "–" })}</Text>
         {method ? <Text style={s.muted}>{t("methodLabel", { m: METHOD[method] ?? method })}</Text> : null}
+        {rule && rule.gain_pct != null ? (
+          <Text style={s.muted}>{rule.served === "baseline"
+            ? t("ruleNoChange", { m: METHOD[rule.model_tested] ?? rule.model_tested, g: rule.gain_pct, lo: rule.gain_lo ?? "–", hi: rule.gain_hi ?? "–" })
+            : t("ruleModel", { g: rule.gain_pct, lo: rule.gain_lo ?? "–", hi: rule.gain_hi ?? "–" })}</Text>
+        ) : null}
       </View>
     );
   }
@@ -50,7 +55,7 @@ export default function AccuracyScreen() {
         {d.backtest ? (
           <Card>
             <H2>{t("backtestTitle")}</H2>
-            {d.backtest.by_horizon.map((r) => <Row key={r.horizon} r={r} label={t("inDays", { n: r.horizon })} method={r.champion} />)}
+            {d.backtest.by_horizon.map((r) => <Row key={r.horizon} r={r} label={t("inDays", { n: r.horizon })} method={r.champion} rule={r.rule} />)}
             <P muted>{t("updatedOn", { date: dayMonth(d.backtest.updated, lang) })}</P>
           </Card>
         ) : null}

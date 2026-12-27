@@ -3,6 +3,8 @@
   python -m app.ml.cli backtest --synthetic            # pipeline check on generated data (labelled)
   python -m app.ml.cli backtest --start 2016-02-01     # real data from the database
   python -m app.ml.cli train-forecast [--synthetic]    # train champions, write ml.forecasts + model files
+  python -m app.ml.cli reselect --out reports          # re-run selection, skill rule and calibration on the saved
+                                                       # backtest predictions (no training, no database)
 """
 from __future__ import annotations
 
@@ -16,7 +18,7 @@ import pandas as pd
 
 from app.core.timeutil import today_ist
 from app.features.build import build
-from app.ml import champion, reliability, report
+from app.ml import champion, reliability, report, skill
 from app.ml.dataset import add_targets
 from app.ml.evaluate import BacktestConfig, compare, metrics, run_backtest
 
@@ -68,9 +70,30 @@ def _names(commodity: str) -> tuple[dict, dict]:
     return markets, {**(n18 or {}), "en": n}
 
 
+def select_and_save(pred: pd.DataFrame, out: Path, tag: str, info: dict, synthetic: bool):
+    """Champion per horizon, the strict skill rule, per-market rule, calibration and accuracy detail, from backtest rows."""
+    from app.ml import accuracy_detail
+    m = metrics(pred)
+    champs = skill.gate(pred, champion.select(m))
+    gate = skill.market_gate(pred, champs)
+    skill.save(gate, out / f"market_gate_{tag}.json")
+    (out / f"backtest_{tag}.md").write_text(report.backtest_report(m, compare(m), champs, info, synthetic))
+    m.to_csv(out / f"backtest_metrics_{tag}.csv", index=False)
+    champs.to_csv(out / f"champions_{tag}.csv", index=False)
+    rel = reliability.fit(pred, champs)
+    reliability.save(rel, out / f"reliability_{tag}.json")
+    accuracy_detail.save(accuracy_detail.build(pred, champs, rel=rel, gate=gate), out / f"accuracy_detail_{tag}.json")
+    rt = reliability.table(pred, champs)
+    with open(out / f"backtest_{tag}.md", "a", encoding="utf-8") as fh:
+        fh.write("\n## Direction confidence: stated vs what happened\n\nConfidence shown in the app is the "
+                 "observed rate (isotonic fit per horizon), not the stated one.\n\n"
+                 + rt.to_markdown(index=False) + "\n")
+    return m, champs, rel
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["backtest", "train-forecast"])
+    ap.add_argument("cmd", choices=["backtest", "train-forecast", "reselect"])
     ap.add_argument("--synthetic", action="store_true")
     ap.add_argument("--start", default="2016-02-01")
     ap.add_argument("--end", default=None)
@@ -86,6 +109,13 @@ def main(argv=None):
                     help="backtest only these horizons (e.g. 30,60,90) and merge them into the saved results")
     ap.add_argument("--to-db", action="store_true", help="register the models and save forecasts for the app (real data only)")
     a = ap.parse_args(argv)
+    if a.cmd == "reselect":
+        tag = "synthetic" if a.synthetic else f"real_{a.commodity}"
+        out = Path(a.out)
+        pred = pd.read_csv(out / f"backtest_predictions_{tag}.csv.gz", parse_dates=["origin", "feature_date"])
+        _, champs, _ = select_and_save(pred, out, tag, {"reselected_from": "saved predictions"}, a.synthetic)
+        print(champs.to_string(index=False))
+        return
     end = date.fromisoformat(a.end) if a.end else today_ist()
     df, _ = synthetic_dataset(end) if a.synthetic else db_dataset(date.fromisoformat(a.start), end, a.commodity, a.max_tier)
     if not a.synthetic:
@@ -116,24 +146,11 @@ def main(argv=None):
         if a.horizons and pf.exists():          # partial re-run: keep the other horizons' saved forecasts
             old = pd.read_csv(pf, parse_dates=["origin", "feature_date"])
             pred = pd.concat([old[~old["horizon"].isin(cfg.horizons)], pred], ignore_index=True)
-        m = metrics(pred)
-        champs = champion.select(m)
         info = {**cfg.__dict__, "n_groups": int(df["group_id"].nunique())}
-        (out / f"backtest_{tag}.md").write_text(report.backtest_report(m, compare(m), champs, info, a.synthetic))
-        m.to_csv(out / f"backtest_metrics_{tag}.csv", index=False)
         # when this backtest ran: the daily cloud run keeps whichever copy of these files is newer (deploy/merge_reports.py)
         (out / f"backtest_stamp_{tag}.txt").write_text(pd.Timestamp.now(tz="Asia/Kolkata").isoformat(timespec="seconds"))
-        champs.to_csv(out / f"champions_{tag}.csv", index=False)
         pred.to_csv(out / f"backtest_predictions_{tag}.csv.gz", index=False)   # for confidence calibration
-        rel = reliability.fit(pred, champs)
-        reliability.save(rel, out / f"reliability_{tag}.json")
-        from app.ml import accuracy_detail
-        accuracy_detail.save(accuracy_detail.build(pred, champs), out / f"accuracy_detail_{tag}.json")
-        rt = reliability.table(pred, champs)
-        with open(out / f"backtest_{tag}.md", "a", encoding="utf-8") as fh:
-            fh.write("\n## Direction confidence: stated vs what happened\n\nConfidence shown in the app is the "
-                     "observed rate (isotonic fit per horizon), not the stated one.\n\n"
-                     + rt.to_markdown(index=False) + "\n")
+        m, champs, rel = select_and_save(pred, out, tag, info, a.synthetic)
     if a.cmd == "train-forecast":
         from app.ml.forecast import predict_latest, train
         ts = train(df, champs)
@@ -142,7 +159,7 @@ def main(argv=None):
         (out / f"model_card_{tag}.md").write_text(
             report.model_card(champs, imp, {"trained_until": str(ts.trained_until.date())}, a.synthetic))
         names, crop = ({}, None) if a.synthetic else _names(a.commodity)
-        fc = predict_latest(ts, df, names, crop, rel)
+        fc = predict_latest(ts, df, names, crop, rel, skill.load(out / f"market_gate_{tag}.json"))
         if a.to_db and not a.synthetic:
             from app.core.config import get_settings
             from app.ml.registry import register, write_forecasts

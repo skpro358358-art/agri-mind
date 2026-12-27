@@ -54,14 +54,21 @@ def horizons_for(target: str, horizons=HORIZONS) -> tuple:
 # Inputs that failed the with/without walk-forward test (app.ml.ablation; results in reports/ablation_<crop>.json).
 # They are still built and stored, so they can be re-tested, but models do not train on them.
 # Dec 2026 onion test, LightGBM, 9 folds 2024-01..2026-09, tiers 1-2:
-#   export policy: WAPE 9.4% worse at 15 days and 7.8% worse at 30 days with these inputs (3.3% better at 90 days);
-#   production change estimate: at most 1.9% better (below the 2% bar).
+#   production change estimate: at most 1.9% better at any horizon (below the 2% bar) -> off;
+#   export policy: WAPE 9.4% worse at 15 days and 7.8% worse at 30 days -> off below 90 days. At 90 days alone
+#   (27 Dec 2026 re-test, reports/ablation_onion_2026-12-27_export90_*.json) LightGBM was 4.4% better but the served
+#   model (XGBoost) only 1.0% better, and the 90-day range held 73.6% of prices on the latest forecast dates instead
+#   of 81.0% (target 75-85%) -> off at 90 days too, for now.
 DISABLED_FEATURES = {"export_ban", "export_duty_pct", "mep_usd", "days_since_policy_change", "prod_estimate_yoy"}
+# Inputs used only from a given horizon on (days), e.g. {"export_ban": 90}; none at present. Proposal rev. 2, 1.6.
+MIN_HORIZON: dict[str, int] = {}
 
 
-def feature_columns(df: pd.DataFrame) -> list[str]:
+def feature_columns(df: pd.DataFrame, horizon: int | None = None) -> list[str]:
+    """Model inputs for a horizon. Horizon-limited inputs are left out when no horizon is given."""
     return [c for c in df.columns if c not in NON_FEATURES and c not in DISABLED_FEATURES
-            and not c.startswith(("y_", "actual_"))]
+            and not c.startswith(("y_", "actual_"))
+            and (c not in MIN_HORIZON or (horizon is not None and horizon >= MIN_HORIZON[c]))]
 
 
 def base_value(df: pd.DataFrame, target: str) -> pd.Series:

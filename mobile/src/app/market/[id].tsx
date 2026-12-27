@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { dayMonth, DIRECTION_ARROW, rupees, toggleSubscription } from "@/lib/format";
 import type { Key } from "@/lib/i18n";
 import { marketName, useSession } from "@/lib/session";
-import type { Range } from "@/lib/types";
+import type { Range, Trust } from "@/lib/types";
 
 const RANGES: Range[] = ["1M", "1Y", "10Y"];
 
@@ -36,6 +36,24 @@ function FollowButton({ mid }: { mid: number }) {
   };
   return <BigButton kind={following ? "secondary" : "primary"} disabled={busy}
     label={following ? t("removeFromMyMarkets") : t("addToMyMarkets")} onPress={toggle} />;
+}
+
+/** How much to trust one price forecast: past error here vs "no change", how often the range held, warnings. */
+function TrustPanel({ tr }: { tr: Trust }) {
+  const { t } = useSession();
+  return (
+    <View style={{ backgroundColor: C.bg, borderRadius: 10, padding: 10, gap: 4 }}>
+      <Text style={{ fontSize: 17, fontWeight: "700", color: C.ink }}>{t("trustTitle")}</Text>
+      {!tr.measured ? <P muted>{t("trustNotMeasured")}</P> : (
+        <>
+          {tr.served === "no_change" ? <P>{t("trustNoChange")}</P> : null}
+          {tr.error_pct != null ? <P>{t("trustError", { e: tr.error_pct, n: tr.error_no_change_pct ?? "–" })}</P> : null}
+          {tr.range_held_pct != null ? <P muted>{t("trustRange", { r: Math.round(tr.range_held_pct) })}</P> : null}
+        </>
+      )}
+      {tr.big_move ? <Banner text={t("trustBigMove")} /> : null}
+    </View>
+  );
 }
 
 export default function MarketDetail() {
@@ -105,6 +123,7 @@ export default function MarketDetail() {
                   </View>
                 ) : null}
                 {x.summary ? <P>{x.summary}</P> : null}
+                {x.trust ? <TrustPanel tr={x.trust} /> : null}
               </View>
             ))}
             {f.is_synthetic ? <Banner tone="sample" text={t("sampleData")} /> : null}

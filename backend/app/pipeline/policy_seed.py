@@ -122,6 +122,8 @@ def main():
     with connect(get_settings().database_url) as conn:
         out = {"seed": X.seed_phase2(conn), "buffer": load_buffer(conn, X.SEED_DIR),
                "district_stats": load_district_stats(conn, X.SEED_DIR)}
+        from app.ml import input_tests
+        out["input_tests"] = input_tests.load(conn)
         if needs_rebuild(conn, sha):
             out["features_rebuilt"] = build_and_store(conn, "onion", REBUILD_FROM, today_ist())
             mark(conn, sha)

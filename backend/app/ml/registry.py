@@ -19,7 +19,9 @@ from app.ml.models import LGBMQuantile
 def save_models(ts: TrainedSet, root: str | Path, version: str) -> Path:
     d = Path(root) / version
     d.mkdir(parents=True, exist_ok=True)
-    meta = {"features": ts.features, "trained_until": str(ts.trained_until.date()), "champions":
+    from app.ml.dataset import MIN_HORIZON
+    meta = {"features": ts.features, "horizon_only_inputs": MIN_HORIZON,     # added at those horizons and beyond
+            "trained_until": str(ts.trained_until.date()), "champions":
             {f"{t}_{h}": n for (t, h), n in ts.champions.items()}}
     for (t, h), m in ts.models.items():
         if isinstance(m, LGBMQuantile):

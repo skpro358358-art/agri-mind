@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -128,6 +129,44 @@ def states(conn=Depends(get_conn)):
 
 
 MAX_FORECAST_AGE_DAYS = 3      # same window the morning brief uses
+BIG_MOVE = 0.20                # same threshold as the accuracy page (app.ml.accuracy_detail)
+REPORTS = Path(__file__).resolve().parents[3] / "reports"
+
+
+def trust(commodity: str, market_id: int, horizon: int, p50: float, base: float | None,
+          reports: Path | None = None) -> dict | None:
+    """How far a price forecast can be trusted, from the weekly backtest of this market and horizon: average error of
+    what is served here, the same for "no change", and how often the range held the actual price."""
+    d = _detail(commodity, reports or REPORTS)
+    r = (d or {}).get("by_market", {}).get(str(market_id), {}).get(str(horizon))
+    big = bool(base and base > 0 and abs(p50 / base - 1) >= BIG_MOVE)
+    if not r:
+        return {"measured": False, "big_move": big}
+    w, wn = r.get("WAPE_served", r.get("WAPE")), r.get("WAPE_no_change")
+    served = r.get("served", "model")
+    hz = next((x for x in d.get("by_horizon", []) if x.get("horizon") == horizon), {})
+    # the range figure is out-of-time and for all markets together; a per-market figure on the dates the range
+    # margin was fitted to would overstate it
+    held = (hz.get("range_held_latest") or {}).get(served)
+    return {"measured": True, "served": served, "error_pct": w, "error_no_change_pct": wn,
+            "range_held_pct": held, "backtest_rows": r.get("n"),
+            "weak": bool(w is not None and wn is not None and r.get("served", "model") == "model" and w > wn),
+            "big_move": big}
+
+
+_DETAIL: dict = {}
+
+
+def _detail(commodity: str, reports: Path) -> dict | None:
+    import json
+    p = reports / f"accuracy_detail_real_{commodity}.json"
+    if not p.exists():
+        return None
+    key = (str(p), p.stat().st_mtime)
+    if key not in _DETAIL:
+        _DETAIL.clear()
+        _DETAIL[key] = json.loads(p.read_text())
+    return _DETAIL[key]
 
 
 @router.get("/markets/{market_id}/forecast")
@@ -137,7 +176,7 @@ def forecast(market_id: int, commodity: str = "onion", lang: str = "en", conn=De
         cid = _commodity_id(cur, commodity)
         cur.execute("""SELECT issue_date, target_date, horizon_days, target, p10::float, p50::float, p90::float,
                               direction, confidence, low_confidence, drivers, summary, model_name, is_synthetic,
-                              prob_up, prob_down
+                              prob_up, prob_down, base_value::float
                        FROM ml.forecasts WHERE market_id=%s AND commodity_id=%s AND level='MARKET'
                          AND issue_date = (SELECT max(issue_date) FROM ml.forecasts WHERE market_id=%s AND commodity_id=%s)
                          AND issue_date > %s - %s
@@ -155,5 +194,6 @@ def forecast(market_id: int, commodity: str = "onion", lang: str = "en", conn=De
                 "prob_down": round(float(r[15]), 2) if r[15] is not None else None}
         if r[3] == "PRICE":
             item["summary"] = (r[11] or {}).get(lang)
+            item["trust"] = trust(commodity, market_id, r[2], r[5], r[16])
         out[r[3].lower()].append(item)
     return out

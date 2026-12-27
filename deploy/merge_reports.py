@@ -14,7 +14,7 @@ from pathlib import Path
 
 SET = ("backtest_metrics_{t}.csv", "champions_{t}.csv", "reliability_{t}.json", "backtest_predictions_{t}.csv.gz",
        "backtest_{t}.md", "sarimax_benchmark_{t}.csv", "sarimax_benchmark_{t}.md", "accuracy_detail_{t}.json",
-       "backtest_stamp_{t}.txt")
+       "market_gate_{t}.json", "backtest_stamp_{t}.txt")
 
 
 def stamp(d: Path, tag: str) -> str:
@@ -33,6 +33,14 @@ def merge(saved: Path, repo: Path) -> list[str]:
                 if f.exists():
                     shutil.copy2(f, repo / f.name)
             log.append(f"{tag}: saved copy is newer ({new or 'no stamp'} > {old or 'none'})")
+        elif new and new == old:
+            # same backtest, re-selected and committed (python -m app.ml.cli reselect): keep the repository's
+            # selection, but fill in files it lacks, such as the backtest predictions, which are not committed
+            filled = [pat.format(t=tag) for pat in SET if (saved / pat.format(t=tag)).exists()
+                      and not (repo / pat.format(t=tag)).exists()]
+            for name in filled:
+                shutil.copy2(saved / name, repo / name)
+            log.append(f"{tag}: keeping the repository copy ({old}); filled in {', '.join(filled) or 'nothing'}")
         else:
             log.append(f"{tag}: keeping the repository copy ({old})")
     for f in saved.glob("*"):

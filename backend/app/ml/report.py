@@ -22,11 +22,19 @@ def backtest_report(metrics: pd.DataFrame, skill: pd.DataFrame, champions: pd.Da
     fmt = {"MAPE": "{:.1f}", "sMAPE": "{:.1f}", "MAE": "{:,.0f}", "pinball": "{:,.1f}", "coverage_80": "{:.0f}%",
            "direction_acc": "{:.0f}%", "pinball_skill_%": "{:+.1f}%", "n": "{:,}"}
     s = "# Backtest report\n\n" + (BANNER if synthetic else "")
-    s += (f"\nGenerated {datetime.now(UTC):%Y-%m-%d %H:%M} UTC · origins {info['first_origin']} → "
-          f"{info['last_origin']} every {info['step_days']} days · horizons {list(info['horizons'])} days · "
-          f"{info['n_groups']} market groups\n\n")
-    s += "## Champion per target and horizon\n\n" + _table(
-        champions, ["target", "horizon", "champion", "pinball", "coverage_80", "direction_acc"], fmt)
+    if "first_origin" in info:
+        s += (f"\nGenerated {datetime.now(UTC):%Y-%m-%d %H:%M} UTC · origins {info['first_origin']} → "
+              f"{info['last_origin']} every {info['step_days']} days · horizons {list(info['horizons'])} days · "
+              f"{info['n_groups']} market groups\n\n")
+    else:
+        s += f"\nGenerated {datetime.now(UTC):%Y-%m-%d %H:%M} UTC · {', '.join(f'{k}: {v}' for k, v in info.items())}\n\n"
+    cols = ["target", "horizon", "champion", "pinball", "coverage_80", "direction_acc"]
+    gate = [c for c in ("model_tested", "baseline", "gain_pct", "gain_lo", "gain_hi", "served_by_rule") if c in champions]
+    s += "## Champion per target and horizon\n\n" + _table(champions, cols + gate, fmt)
+    if gate:
+        s += ("\nServed only if WAPE is at least 2% lower than the best baseline and the lower end of the 90% range "
+              "of that gain (bootstrap over forecast date x market blocks) is above zero; otherwise the baseline "
+              "is served (served_by_rule = baseline).\n")
     s += "\n## LightGBM skill vs 'tomorrow = today' (pinball loss, higher is better)\n\n" + _table(
         skill, ["target", "horizon", "pinball_skill_%"], fmt)
     s += "\n## All models\n\n" + _table(

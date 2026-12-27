@@ -57,7 +57,8 @@ def backtest(commodity: str, reports: Path = REPORTS) -> dict | None:
     if not (mp.exists() and cp.exists()):
         return None
     with open(cp, encoding="utf-8") as f:
-        champ = {int(r["horizon"]): r["champion"] for r in csv.DictReader(f) if r["target"] == "price"}
+        crow = {int(r["horizon"]): r for r in csv.DictReader(f) if r["target"] == "price"}
+    champ = {h: r["champion"] for h, r in crow.items()}
     with open(mp, encoding="utf-8") as f:
         rows = [r for r in csv.DictReader(f) if r["target"] == "price"]
     out = []
@@ -68,6 +69,12 @@ def backtest(commodity: str, reports: Path = REPORTS) -> dict | None:
             continue
         out.append({"horizon": h, "champion": champ[h], **{k: _num(c.get(k)) for k in KEEP if k not in ("model", "horizon")},
                     "MAPE_no_change": _num(base.get("MAPE")) if base else None,
+                    "WAPE_no_change": _num(base.get("WAPE")) if base else None,
+                    # strict rule (app.ml.skill): the model tested, its gain over the best baseline and the 90% range
+                    "rule": {"model_tested": crow[h].get("model_tested") or champ[h],
+                             "served": crow[h].get("served_by_rule") or "model",
+                             "gain_pct": _num(crow[h].get("gain_pct")), "gain_lo": _num(crow[h].get("gain_lo")),
+                             "gain_hi": _num(crow[h].get("gain_hi"))},
                     "models": [{k: (r.get(k) if k == "model" else _num(r.get(k))) for k in KEEP if k != "horizon"}
                                for r in hr.values()]})
     return {"by_horizon": out, "updated": pd.Timestamp(mp.stat().st_mtime, unit="s").date().isoformat()}

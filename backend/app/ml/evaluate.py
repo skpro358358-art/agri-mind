@@ -58,13 +58,13 @@ def split(df: pd.DataFrame, origin: pd.Timestamp, h: int, step_days: int, y: str
 
 def run_backtest(df: pd.DataFrame, cfg: BacktestConfig, lgb_params: dict | None = None) -> pd.DataFrame:
     df = add_seasonal_baseline(df, cfg.horizons)
-    feats = [c for c in feature_columns(df) if not c.startswith("seasonal_")] + ["group_id"]
     origins = pd.date_range(cfg.first_origin, cfg.last_origin, freq=f"{cfg.step_days}D")
     rows = []
     for o in origins:
         for tgt in cfg.targets:
             for h in horizons_for(tgt, cfg.horizons):
                 y = f"y_{tgt}_{h}"
+                feats = [c for c in feature_columns(df, h) if not c.startswith("seasonal_")] + ["group_id"]
                 train, test = split(df, o, h, cfg.step_days, y)
                 if len(train) < cfg.min_train_rows or test.empty:
                     continue

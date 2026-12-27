@@ -1,19 +1,21 @@
 # Backtest report
 
 
-Generated 2026-12-26 19:40 UTC · origins 2024-01-01 → 2026-09-01 every 120 days · horizons [1, 3, 7, 15, 30, 60, 90] days · 58 market groups
+Generated 2026-12-27 05:11 UTC · reselected_from: saved predictions
 
 ## Champion per target and horizon
 
-| target | horizon | champion | pinball | coverage_80 | direction_acc |
-|---|---|---|---|---|---|
-| price | 1 | lightgbm | 39.4 | 83% | 63% |
-| price | 3 | xgboost | 67.3 | 80% | 44% |
-| price | 7 | lightgbm | 88.3 | 81% | 46% |
-| price | 15 | lightgbm | 113.9 | 77% | 50% |
-| price | 30 | lightgbm | 148.3 | 76% | 56% |
-| price | 60 | lightgbm | 196.1 | 71% | 64% |
-| price | 90 | lightgbm | 235.6 | 72% | 64% |
+| target | horizon | champion | pinball | coverage_80 | direction_acc | model_tested | baseline | gain_pct | gain_lo | gain_hi | served_by_rule |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| price | 1 | persistence | 45.2 | 80% | 63% | lightgbm | persistence | 0.09 | 0.01 | 0.17 | baseline |
+| price | 3 | persistence | 73.4 | 81% | 33% | xgboost | persistence | 0.21 | -0.78 | 1.18 | baseline |
+| price | 7 | persistence | 95.3 | 81% | 21% | lightgbm | persistence | 1.38 | -0.7 | 3.13 | baseline |
+| price | 15 | lightgbm | 113.9 | 77% | 50% | lightgbm | persistence | 4.23 | 2.2 | 6.2 | model |
+| price | 30 | lightgbm | 148.3 | 76% | 56% | lightgbm | persistence | 10.37 | 7.95 | 12.52 | model |
+| price | 60 | ensemble | 193.5 | 70% | 62% | ensemble | persistence | 18.37 | 15.52 | 21.23 | model |
+| price | 90 | xgboost | 235.3 | 72% | 73% | xgboost | persistence | 21.65 | 18.66 | 24.78 | model |
+
+Served only if WAPE is at least 2% lower than the best baseline and the lower end of the 90% range of that gain (bootstrap over forecast date x market blocks) is above zero; otherwise the baseline is served (served_by_rule = baseline).
 
 ## LightGBM skill vs 'tomorrow = today' (pinball loss, higher is better)
 
@@ -80,52 +82,28 @@ Metric guide: MAPE/sMAPE = typical % error of the P50; pinball = quality of the 
 
 Confidence shown in the app is the observed rate (isotonic fit per horizon), not the stated one.
 
-| target   |   horizon | model    | stated   |     n |   mean_stated |   observed |
-|:---------|----------:|:---------|:---------|------:|--------------:|-----------:|
-| price    |         1 | lightgbm | 0%-20%   |  9833 |         0.157 |      0.352 |
-| price    |         1 | lightgbm | 20%-40%  | 18979 |         0.283 |      0.542 |
-| price    |         1 | lightgbm | 40%-60%  |  6767 |         0.488 |      0.733 |
-| price    |         1 | lightgbm | 60%-80%  |  4159 |         0.691 |      0.881 |
-| price    |         1 | lightgbm | 80%-100% |  7637 |         0.965 |      0.975 |
-| price    |         3 | xgboost  | 0%-20%   | 16557 |         0.144 |      0.317 |
-| price    |         3 | xgboost  | 20%-40%  |  8312 |         0.262 |      0.478 |
-| price    |         3 | xgboost  | 40%-60%  | 13892 |         0.537 |      0.467 |
-| price    |         3 | xgboost  | 60%-80%  |  6972 |         0.671 |      0.577 |
-| price    |         3 | xgboost  | 80%-100% |  1035 |         0.875 |      0.743 |
-| price    |         7 | lightgbm | 0%-20%   | 11108 |         0.12  |      0.232 |
-| price    |         7 | lightgbm | 20%-40%  |  1232 |         0.25  |      0.376 |
-| price    |         7 | lightgbm | 40%-60%  | 16974 |         0.546 |      0.46  |
-| price    |         7 | lightgbm | 60%-80%  | 15173 |         0.678 |      0.604 |
-| price    |         7 | lightgbm | 80%-100% |  1910 |         0.845 |      0.795 |
-| price    |        15 | lightgbm | 0%-20%   |  7541 |         0.092 |      0.181 |
-| price    |        15 | lightgbm | 20%-40%  |   806 |         0.263 |      0.161 |
-| price    |        15 | lightgbm | 40%-60%  | 15767 |         0.546 |      0.486 |
-| price    |        15 | lightgbm | 60%-80%  | 15632 |         0.68  |      0.613 |
-| price    |        15 | lightgbm | 80%-100% |  6155 |         0.905 |      0.714 |
-| price    |        30 | lightgbm | 0%-20%   |  5267 |         0.079 |      0.105 |
-| price    |        30 | lightgbm | 20%-40%  |   213 |         0.248 |      0.014 |
-| price    |        30 | lightgbm | 40%-60%  | 15122 |         0.548 |      0.51  |
-| price    |        30 | lightgbm | 60%-80%  | 15767 |         0.681 |      0.649 |
-| price    |        30 | lightgbm | 80%-100% |  8526 |         0.926 |      0.759 |
-| price    |        60 | lightgbm | 0%-20%   |  3388 |         0.059 |      0.078 |
-| price    |        60 | lightgbm | 20%-40%  |     8 |         0.251 |      0     |
-| price    |        60 | lightgbm | 40%-60%  | 11926 |         0.548 |      0.585 |
-| price    |        60 | lightgbm | 60%-80%  | 16089 |         0.691 |      0.692 |
-| price    |        60 | lightgbm | 80%-100% | 11508 |         0.921 |      0.807 |
-| price    |        90 | lightgbm | 0%-20%   |  2392 |         0.051 |      0.046 |
-| price    |        90 | lightgbm | 20%-40%  |     4 |         0.277 |      0     |
-| price    |        90 | lightgbm | 40%-60%  |  8898 |         0.547 |      0.513 |
-| price    |        90 | lightgbm | 60%-80%  | 17249 |         0.703 |      0.647 |
-| price    |        90 | lightgbm | 80%-100% | 12674 |         0.909 |      0.845 |
-
-## Champions re-selected with the WAPE path (27 Dec 2026)
-
-| target   |   horizon | champion   |   pinball |   coverage_80 |   direction_acc | calibrated   |
-|:---------|----------:|:-----------|----------:|--------------:|----------------:|:-------------|
-| price    |         1 | lightgbm   |   39.4404 |       83.4934 |         62.9383 | True         |
-| price    |         3 | xgboost    |   67.3298 |       80.3584 |         43.8398 | True         |
-| price    |         7 | lightgbm   |   88.3118 |       80.5052 |         46.4017 | True         |
-| price    |        15 | lightgbm   |  113.855  |       77.2293 |         50.3845 | True         |
-| price    |        30 | lightgbm   |  148.285  |       76.18   |         55.6432 | True         |
-| price    |        60 | ensemble   |  193.539  |       70.0016 |         62.4525 | True         |
-| price    |        90 | xgboost    |  235.333  |       72.3221 |         72.5308 | True         |
+| target   |   horizon | model       | stated   |     n |   mean_stated |   observed |
+|:---------|----------:|:------------|:---------|------:|--------------:|-----------:|
+| price    |         1 | persistence | 20%-40%  | 47375 |         0.265 |      0.625 |
+| price    |         3 | persistence | 0%-20%   | 46768 |         0.133 |      0.33  |
+| price    |         7 | persistence | 0%-20%   | 46397 |         0.097 |      0.206 |
+| price    |        15 | lightgbm    | 0%-20%   |  7541 |         0.092 |      0.181 |
+| price    |        15 | lightgbm    | 20%-40%  |   806 |         0.263 |      0.161 |
+| price    |        15 | lightgbm    | 40%-60%  | 15767 |         0.546 |      0.486 |
+| price    |        15 | lightgbm    | 60%-80%  | 15632 |         0.68  |      0.613 |
+| price    |        15 | lightgbm    | 80%-100% |  6155 |         0.905 |      0.714 |
+| price    |        30 | lightgbm    | 0%-20%   |  5267 |         0.079 |      0.105 |
+| price    |        30 | lightgbm    | 20%-40%  |   213 |         0.248 |      0.014 |
+| price    |        30 | lightgbm    | 40%-60%  | 15122 |         0.548 |      0.51  |
+| price    |        30 | lightgbm    | 60%-80%  | 15767 |         0.681 |      0.649 |
+| price    |        30 | lightgbm    | 80%-100% |  8526 |         0.926 |      0.759 |
+| price    |        60 | ensemble    | 0%-20%   |  3747 |         0.056 |      0.08  |
+| price    |        60 | ensemble    | 20%-40%  |    10 |         0.258 |      0.2   |
+| price    |        60 | ensemble    | 40%-60%  | 12283 |         0.547 |      0.532 |
+| price    |        60 | ensemble    | 60%-80%  | 15990 |         0.693 |      0.706 |
+| price    |        60 | ensemble    | 80%-100% | 10889 |         0.917 |      0.797 |
+| price    |        90 | xgboost     | 0%-20%   |  1770 |         0.052 |      0.053 |
+| price    |        90 | xgboost     | 20%-40%  |     5 |         0.24  |      0     |
+| price    |        90 | xgboost     | 40%-60%  |  8863 |         0.551 |      0.683 |
+| price    |        90 | xgboost     | 60%-80%  | 18788 |         0.696 |      0.722 |
+| price    |        90 | xgboost     | 80%-100% | 11791 |         0.913 |      0.864 |
