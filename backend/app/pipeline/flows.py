@@ -211,6 +211,8 @@ def datagovin_backfill_many(conn, store, api_key: str, locations: list[tuple[str
         except Exception as e:  # noqa: BLE001 - recorded as a FAILED run
             out[key] = {"status": "FAILED", "error": str(e)[:200]}
         print(key, out[key].get("status"), out[key].get("loaded"), flush=True)
+    for m in L.merge_duplicate_markets(conn):       # "Aluva" (history) is "Aluva Market" (daily feed)
+        print("merged market", m, flush=True)
     return out
 
 
@@ -399,7 +401,8 @@ def main(argv=None):
     from app.core.config import get_settings
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["seed", "msamb-daily", "msamb-snapshot", "datagovin-daily", "datagovin-backfill", "datagovin-replay", "seed-phase2",
-                                    "weather-archive", "weather-forecast", "comtrade", "comtrade-extra", "comtrade-missing", "features", "exports"])
+                                    "weather-archive", "weather-forecast", "comtrade", "comtrade-extra", "comtrade-missing", "features", "exports",
+                                    "forecast-markets"])
     ap.add_argument("--start")
     ap.add_argument("--end")
     ap.add_argument("path", nargs="?")
@@ -414,6 +417,10 @@ def main(argv=None):
     with L.connect(s.database_url) as conn:
         if a.cmd == "seed":
             print(L.seed_reference(conn))
+            return
+        if a.cmd == "forecast-markets":       # merge "X"/"X Market" twins, then raise the chosen markets to Tier 2
+            print(json.dumps({"merged": L.merge_duplicate_markets(conn), **L.apply_forecast_markets(conn)},
+                             ensure_ascii=False, indent=2))
             return
         if a.cmd in ("seed-phase2", "weather-archive", "weather-forecast", "comtrade", "comtrade-extra", "comtrade-missing",
                      "features"):

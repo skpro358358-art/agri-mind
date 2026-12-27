@@ -24,6 +24,9 @@ ROWS = {
         "02/01/2024,Onion,23,Nashik,FAQ,Pimpalgaon Baswant(Saykheda),1650,650,1350,Maharashtra,Red\n",
         "02/01/2024,Onion,23,Nashik,FAQ,Sinner,1400,400,1100,Maharashtra,Red\n",
     ],
+    ("Kerala", "Ernakulam"): [
+        "02/01/2024,Onion,23,Ernakulam,FAQ,Aluva,3000,2000,2500,Kerala,Big\n",
+    ],
     ("Maharashtra", "Sholapur"): [
         "02/01/2024,Onion,23,Sholapur,FAQ,Solapur,1800,300,1250,Maharashtra,Red\n",
         "02/01/2024,Onion,23,Sholapur,FAQ,Pandharpur,1500,500,1100,Maharashtra,Red\n",
@@ -114,3 +117,55 @@ def test_resume_skips_done_and_replay_reloads(conn, tmp_path):
     out = flows.datagovin_replay(conn, store, tmp_path / "datagovin")
     assert set(out) == {"Maharashtra/Nashik", "Maharashtra/Sholapur"}
     assert _q(conn, "SELECT count(*), sum(modal_price) FROM mkt.market_prices") == before   # idempotent
+
+
+def test_daily_and_history_names_are_one_market(conn, tmp_path):
+    # the daily feed made "Aluva Market"; history calls it "Aluva"
+    with conn.cursor() as cur:
+        daily = L.get_or_create_market(cur, "KL", "Ernakulam", "Aluva Market", "APMC", 3)
+    conn.commit()
+    assert normalize("Aluva Market") == normalize("Aluva") == "aluva"
+    assert normalize("Market") == "market"
+    flows.datagovin_backfill_many(conn, LocalRawStore(tmp_path), "K", [("Kerala", "Ernakulam")], connector=_connector())
+    assert _q(conn, "SELECT m.id, p.modal_price FROM mkt.market_prices p JOIN ref.markets m ON m.id=p.market_id "
+                    "JOIN ref.districts d ON d.id=m.district_id WHERE d.name='Ernakulam'") == [(daily, 2500)]
+
+
+def test_merge_duplicate_markets_keeps_older_row_and_adds_missing_days(conn):
+    with conn.cursor() as cur:
+        keep = L.get_or_create_market(cur, "KL", "Ernakulam", "Angamaly Market", "APMC", 3)
+        cur.execute("""INSERT INTO ref.markets (district_id, name, market_type, priority_tier)
+                       SELECT district_id, 'Angamaly', 'APMC', 2 FROM ref.markets WHERE id=%s RETURNING id""", (keep,))
+        dup = cur.fetchone()[0]
+        src = L.source_id(cur, "datagovin")
+        cur.execute("SELECT id FROM ref.commodities WHERE code='onion'")
+        onion = cur.fetchone()[0]
+        vid = L.variety_id(cur, onion, "Big", {})
+        for mid, d, p in ((keep, "2026-12-26", 2400), (dup, "2026-12-26", 9999), (dup, "2024-01-02", 2100)):
+            cur.execute("""INSERT INTO mkt.market_prices (price_date, market_id, commodity_id, variety_id, grade, source_id,
+                           modal_price, quality_flags, is_synthetic) VALUES (%s,%s,%s,%s,'FAQ',%s,%s,0,false)""",
+                        (d, mid, onion, vid, src, p))
+    conn.commit()
+    out = L.merge_duplicate_markets(conn)
+    assert out == [{"kept": "Angamaly Market", "merged": "Angamaly", "prices_added": 1}]
+    assert _q(conn, "SELECT price_date::text, modal_price FROM mkt.market_prices WHERE market_id=%s ORDER BY 1", keep) == [
+        ("2024-01-02", 2100), ("2026-12-26", 2400)]                  # existing day kept, missing day added
+    assert _q(conn, "SELECT priority_tier FROM ref.markets WHERE id=%s", keep) == [(2,)]
+    assert _q(conn, "SELECT count(*) FROM ref.markets WHERE id=%s", dup) == [(0,)]
+    assert L.merge_duplicate_markets(conn) == []
+
+
+def test_forecast_markets_seed_raises_tier_and_lists_missing(conn, tmp_path):
+    with conn.cursor() as cur:
+        mid = L.get_or_create_market(cur, "KL", "Palakad", "Pattambi Market", "APMC", 3)
+    conn.commit()
+    (tmp_path / "forecast_markets.csv").write_text(
+        "state_code,district,market,priority_tier,notes\nKL,Palakad,Pattambi Market,2,x\nHR,Rewari,Rewari APMC,2,x\n")
+    assert L.apply_forecast_markets(conn, tmp_path) == {"tier_set": 1, "missing": ["Rewari APMC (HR)"]}
+    assert _q(conn, "SELECT priority_tier FROM ref.markets WHERE id=%s", mid) == [(2,)]
+
+
+def test_forecast_markets_seed_file_is_well_formed():
+    rows = list(csv.DictReader((L.SEED_DIR / "forecast_markets.csv").open(encoding="utf-8")))
+    assert len(rows) >= 10 and all(r["priority_tier"] == "2" and r["state_code"] and r["market"] for r in rows)
+    assert len({(r["state_code"], r["market"]) for r in rows}) == len(rows)

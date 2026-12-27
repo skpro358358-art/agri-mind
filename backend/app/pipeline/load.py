@@ -226,3 +226,63 @@ ON CONFLICT (market_id, commodity_id, variety_id, grade, source_id, price_date) 
     arrival_tonnes=EXCLUDED.arrival_tonnes, min_price=EXCLUDED.min_price, modal_price=EXCLUDED.modal_price,
     max_price=EXCLUDED.max_price, quality_flags=EXCLUDED.quality_flags, run_id=EXCLUDED.run_id, loaded_at=now()
 """
+
+
+# ---------------------------------------------------------------- duplicate markets
+DERIVED_MARKET_TABLES = ("ml.features_daily", "ml.forecasts", "ml.forecast_scores")      # rebuilt by the next run
+LINKED_MARKET_TABLES = ("ref.market_aliases", "ext.market_catchments", "ref.calendar_events",
+                        "app.alert_events", "app.alert_rules", "app.subscriptions")
+
+
+def merge_duplicate_markets(conn: psycopg.Connection) -> list[dict]:
+    """Markets in one district whose names match after normalize() are one market. data.gov.in's daily feed calls a
+    market "Aluva Market" and its history "Aluva", so a backfill can create a second row. The older row (lower id)
+    keeps its prices; the newer one's prices are added where that day/variety/grade/source is missing, its links move
+    over, its derived rows (features, forecasts, scores) are dropped for the next run to rebuild, and it is deleted."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT id, name, district_id FROM ref.markets ORDER BY id")
+        first: dict[tuple, tuple[int, str]] = {}
+        pairs = []
+        for mid, name, did in cur.fetchall():
+            key = (did, normalize(name))
+            if key in first:
+                pairs.append((first[key], (mid, name)))
+            else:
+                first[key] = (mid, name)
+        out = []
+        for (keep, keep_name), (dup, dup_name) in pairs:
+            cur.execute("""INSERT INTO mkt.market_prices (price_date, market_id, commodity_id, variety_id, grade, source_id,
+                               arrival_tonnes, min_price, modal_price, max_price, quality_flags, is_synthetic, run_id)
+                           SELECT price_date, %s, commodity_id, variety_id, grade, source_id, arrival_tonnes, min_price,
+                                  modal_price, max_price, quality_flags, is_synthetic, run_id
+                           FROM mkt.market_prices WHERE market_id=%s ON CONFLICT DO NOTHING""", (keep, dup))
+            moved = cur.rowcount
+            cur.execute("DELETE FROM mkt.market_prices WHERE market_id=%s", (dup,))
+            for t in DERIVED_MARKET_TABLES:
+                cur.execute(f"DELETE FROM {t} WHERE market_id=%s", (dup,))
+            for t in LINKED_MARKET_TABLES:
+                cur.execute(f"UPDATE {t} SET market_id=%s WHERE market_id=%s", (keep, dup))
+            cur.execute("UPDATE ref.markets SET parent_market_id=%s WHERE parent_market_id=%s", (keep, dup))
+            cur.execute("UPDATE ref.markets SET priority_tier=LEAST(priority_tier, (SELECT priority_tier FROM ref.markets "
+                        "WHERE id=%s)) WHERE id=%s", (dup, keep))
+            cur.execute("DELETE FROM ref.markets WHERE id=%s", (dup,))
+            out.append({"kept": keep_name, "merged": dup_name, "prices_added": moved})
+    conn.commit()
+    return out
+
+
+def apply_forecast_markets(conn: psycopg.Connection, seed_dir: Path = SEED_DIR) -> dict:
+    """data/seed/forecast_markets.csv: markets outside the original priority list that get forecasts (Tier 2), one or two
+    per state, chosen for the longest recent price history. Only raises a market's tier; markets are not created here
+    (one missing from this database is listed, e.g. before its history file is imported)."""
+    done, missing = [], []
+    with conn.cursor() as cur:
+        for r in _csv("forecast_markets.csv", seed_dir):
+            cur.execute("""UPDATE ref.markets m SET priority_tier=LEAST(m.priority_tier, %s)
+                           FROM ref.districts d, ref.states s
+                           WHERE d.id=m.district_id AND s.id=d.state_id AND s.code=%s AND d.name=%s AND m.name=%s
+                             AND m.parent_market_id IS NULL RETURNING m.id""",
+                        (int(r["priority_tier"]), r["state_code"], r["district"], r["market"]))
+            (done if cur.fetchone() else missing).append(f"{r['market']} ({r['state_code']})")
+    conn.commit()
+    return {"tier_set": len(done), "missing": missing}

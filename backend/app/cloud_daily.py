@@ -55,6 +55,7 @@ def main(argv=None):
     root = Path(__file__).resolve().parents[2]
     for f in sorted((root / "data" / "bootstrap").glob("prices-*.csv*")):     # one-time history files; loaded once
         results.append(run(["app.pipeline.import_prices", str(f)], f"import:{f.name}"))
+    results.append(run(["app.pipeline.flows", "forecast-markets"], "forecast-markets"))   # Tier 2 markets in every state
     crops = _active_crops()
     for j in todays_jobs(now, crops):
         results.append(run(list(j.cmd), j.name))

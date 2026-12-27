@@ -39,7 +39,9 @@ def normalize(name: str | None) -> str:
     s = re.sub(r"[()\[\]{}.,/_]", " ", s)
     s = re.sub(r"\s*-\s*", "-", s)
     s = re.sub(r"\bapmc\b|\bmarket yard\b|\bmandi\b", "", s)
-    return " ".join(s.split())
+    s = " ".join(s.split())
+    # data.gov.in's daily feed says "Aluva Market", its history "Aluva": the same market
+    return re.sub(r"(?<=\S) market$", "", s)
 
 
 @dataclass
