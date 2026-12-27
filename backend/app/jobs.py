@@ -58,7 +58,10 @@ def schedule(now: datetime) -> list[Job]:
         Job("comtrade-extra", "03:20", ("app.pipeline.flows", "comtrade-extra")),     # competitors, imports: a few months a day
         Job("satellite", "03:35", ("app.pipeline.satellite",)),       # Sentinel-2 NDVI; skips without CDSE keys
         Job("eway", "03:30", ("app.pipeline.eway",)),        # small file; GSTN adds a month around the 10th
-        Job("exports", "03:45", ("app.pipeline.flows", "exports"), monthly_day=5),
+        # missing Comtrade history (e.g. a crop added later), a few months a day; then the destination tables,
+        # rebuilt daily (one query) so a new month or crop shows the next morning, not on the 5th of next month
+        Job("comtrade-missing", "03:05", ("app.pipeline.flows", "comtrade-missing")),
+        Job("exports", "03:45", ("app.pipeline.flows", "exports")),
     ]
     # features + forecasts for each active crop are added at run time (see crop_jobs)
     return jobs

@@ -16,7 +16,8 @@ def test_schedule_order_and_due():
     js = J.schedule(now) + J.crop_jobs(["onion", "tomato"], now)
     names = [j.name for j in J.due(js, now, {})]
     # 21 Dec 2026 is a Monday: the weekly backtests are spread one crop a day from Sunday, so Monday is tomato's
-    assert names == ["backtest:tomato", "world-production", "comtrade-extra", "eway", "sarimax:tomato", "satellite", "fx", "geocode",
+    assert names == ["backtest:tomato", "comtrade-missing", "world-production", "comtrade-extra", "eway", "sarimax:tomato",
+                     "satellite", "exports", "fx", "geocode",
                      "weather-forecast", "weather-archive", "features:onion", "features:tomato", "score",
                      "forecast:onion", "forecast:tomato"]
     fc = next(j for j in js if j.name == "forecast:onion")

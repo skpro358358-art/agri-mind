@@ -63,3 +63,38 @@ def test_build_features(conn):
     assert f["fc_rain_sum_7"] == 0 and f["fc_tmax_mean_7"] == pytest.approx(29.0, abs=0.6)
     assert f["modal_lag_7"] is None                           # missing stays null in JSON
     assert q(conn, "SELECT rows_written FROM ml.feature_runs")[0][0] == out["rows"]
+
+
+def test_comtrade_missing_fetches_oldest_gaps_and_rebuilds_destinations(conn):
+    """Daily catch-up: only months with no India export row, oldest first, at most CATCHUP_PER_RUN per HS code."""
+    from app.exports.summary import rebuild
+    payload = json.loads((FIX / "comtrade_india_onion_exports_202506.json").read_text())
+    calls = []
+
+    class FakeCT:
+        def monthly(self, period, hs_code="070310", **_):
+            calls.append((hs_code, period))
+            if hs_code != "070310":
+                return []
+            recs = comtrade.parse(payload)
+            for r in recs:
+                r.period_month = period
+            return recs
+
+    out = flows.comtrade_missing(conn, FakeCT(), date(2026, 12, 27))
+    onion = [p for h, p in calls if h == "070310"]
+    assert onion[0] == date(2019, 1, 1) and len(onion) == flows.CATCHUP_PER_RUN
+    assert date(2025, 6, 1) not in onion                       # already loaded by the earlier test
+    assert out["070310"]["fetched"] == flows.CATCHUP_PER_RUN and out["070310"]["missing"] > flows.CATCHUP_PER_RUN
+    again = flows.comtrade_missing(conn, FakeCT(), date(2026, 12, 27))
+    assert again["070310"]["missing"] == out["070310"]["missing"] - flows.CATCHUP_PER_RUN   # resumes, no repeats
+    assert max(p for h, p in calls) <= date(2026, 8, 1)       # newer months are the monthly job's
+    assert rebuild(conn, "onion") > 0                          # destinations table fills from the loaded rows
+
+
+def test_exports_job_runs_daily():
+    from datetime import datetime
+
+    from app.jobs import IST, schedule
+    jobs = {j.name: j for j in schedule(datetime(2026, 12, 27, 6, 0, tzinfo=IST))}
+    assert jobs["exports"].monthly_day is None and jobs["comtrade-missing"].monthly_day is None

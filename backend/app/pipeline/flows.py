@@ -274,6 +274,9 @@ def phase2_command(conn, a) -> dict:
     if a.cmd == "comtrade-extra":
         from app.core.config import get_settings
         return comtrade_extra(conn, ComtradeConnector(api_key=get_settings().comtrade_api_key or None), today_ist())
+    if a.cmd == "comtrade-missing":
+        from app.core.config import get_settings
+        return comtrade_missing(conn, ComtradeConnector(api_key=get_settings().comtrade_api_key or None), today_ist())
     if a.cmd == "comtrade":
         from app.core.config import get_settings
         ct, out = ComtradeConnector(api_key=get_settings().comtrade_api_key or None), {"loaded": 0, "unknown_partner_codes": set()}
@@ -354,11 +357,48 @@ def comtrade_extra(conn, ct, today: date, per_run: int = EXTRA_PER_RUN) -> dict:
     return out
 
 
+CATCHUP_FROM = date(2019, 1, 1)
+CATCHUP_PER_RUN = 24          # months per HS code per run, oldest first, so a new crop's history fills over a few days
+CATCHUP_LAG_MONTHS = 4        # newer months are the monthly "comtrade" job's (Comtrade publishes ~2-4 months late)
+
+
+def comtrade_missing(conn, ct, today: date) -> dict:
+    """India's monthly exports for each active crop's HS code: fetch months from 2019 that have no row yet.
+    The monthly 'comtrade' job only refreshes the last 6 months, so a crop added later would otherwise never get
+    its history (export destinations and the Dubai outlook would stay empty or short)."""
+    from app.pipeline import ext_load as X
+    last = date(today.year, today.month, 1)
+    for _ in range(CATCHUP_LAG_MONTHS):
+        last = date(last.year - 1, 12, 1) if last.month == 1 else date(last.year, last.month - 1, 1)
+    out = {}
+    with conn.cursor() as cur:
+        cur.execute("SELECT DISTINCT unnest(hs_codes) FROM ref.commodities WHERE is_active")
+        codes = sorted(r[0] for r in cur.fetchall())
+        for hs in codes:
+            cur.execute("""SELECT DISTINCT period_month FROM ext.trade_flows
+                           WHERE reporter_iso3='IND' AND flow='EXPORT' AND hs_code=%s""", (hs,))
+            have = {r[0] for r in cur.fetchall()}
+            months, m = [], CATCHUP_FROM
+            while m <= last:
+                if m not in have:
+                    months.append(m)
+                m = date(m.year + 1, 1, 1) if m.month == 12 else date(m.year, m.month + 1, 1)
+            loaded, failed = 0, 0
+            for m in months[:CATCHUP_PER_RUN]:
+                try:
+                    loaded += X.load_trade(conn, ct.monthly(m, hs_code=hs))["loaded"]
+                except Exception:  # noqa: BLE001  one bad month must not stop the others; retried next run
+                    failed += 1
+            out[hs] = {"missing": len(months), "fetched": min(len(months), CATCHUP_PER_RUN), "rows": loaded,
+                       "failed": failed}
+    return out
+
+
 def main(argv=None):
     from app.core.config import get_settings
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["seed", "msamb-daily", "msamb-snapshot", "datagovin-daily", "datagovin-backfill", "datagovin-replay", "seed-phase2",
-                                    "weather-archive", "weather-forecast", "comtrade", "comtrade-extra", "features", "exports"])
+                                    "weather-archive", "weather-forecast", "comtrade", "comtrade-extra", "comtrade-missing", "features", "exports"])
     ap.add_argument("--start")
     ap.add_argument("--end")
     ap.add_argument("path", nargs="?")
@@ -374,7 +414,8 @@ def main(argv=None):
         if a.cmd == "seed":
             print(L.seed_reference(conn))
             return
-        if a.cmd in ("seed-phase2", "weather-archive", "weather-forecast", "comtrade", "comtrade-extra", "features"):
+        if a.cmd in ("seed-phase2", "weather-archive", "weather-forecast", "comtrade", "comtrade-extra", "comtrade-missing",
+                     "features"):
             print(json.dumps(phase2_command(conn, a), default=str, indent=2))
             return
         if a.cmd == "exports":
