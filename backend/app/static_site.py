@@ -130,6 +130,7 @@ def export(out: Path, conn, client: TestClient) -> dict:
                 na += 1
         e.get(f"/v1/supply/{c}")
         e.get(f"/v1/accuracy/{c}")
+        e.get(f"/v1/bestmarket/{c}")
         for st in states:
             e.get(f"/v1/compare/{c}", {"state": st["code"]})
         e.get(f"/v1/exports/{c}/dubai")

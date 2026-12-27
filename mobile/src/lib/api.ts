@@ -5,7 +5,7 @@ import { Platform } from "react-native";
 import { cachedGet, HttpError, type CachedResult } from "./cache";
 import * as demo from "./demo";
 import { type AdvisorBase, combineAdvisor, filterMarkets, staticPath } from "./static";
-import type { AdvisorResult, AlertItem, Commodity, ExportCountry, ExportDestinations, Forecast, Market, Me, Prefs, Prices, Range, CropSupply, DubaiOutlook, MarketCompare, Accuracy, ColdStorage, OnionBalance, WeatherReport, Competitors, WorldOnion, Costs, Eway, Satellite, GovBuffer, DistrictStats, OnionStorage } from "./types";
+import type { AdvisorResult, AlertItem, Commodity, ExportCountry, ExportDestinations, Forecast, Market, Me, Prefs, Prices, Range, CropSupply, DubaiOutlook, MarketCompare, Accuracy, ColdStorage, OnionBalance, WeatherReport, Competitors, WorldOnion, Costs, Eway, Satellite, GovBuffer, DistrictStats, OnionStorage, BestMarketSnapshot } from "./types";
 
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === "1";
 // Build-time default. An empty EXPO_PUBLIC_API_URL (the "laptop" build) means: ask on first launch (src/app/server.tsx).
@@ -150,6 +150,8 @@ export const api = {
     DEMO ? Promise.reject(new HttpError(404, null)) : get("/v1/exports/onion/competitors"),
   worldOnion: (): Promise<CachedResult<WorldOnion>> =>
     DEMO ? Promise.reject(new HttpError(404, null)) : get("/v1/world/onion"),
+  bestMarket: (crop: string): Promise<CachedResult<BestMarketSnapshot>> =>
+    DEMO ? Promise.reject(new HttpError(404, null)) : get(`/v1/bestmarket/${crop}`),
   costs: (): Promise<CachedResult<Costs>> =>
     DEMO ? Promise.reject(new HttpError(404, null)) : get("/v1/costs"),
   weather: (state = "MH"): Promise<CachedResult<WeatherReport>> =>

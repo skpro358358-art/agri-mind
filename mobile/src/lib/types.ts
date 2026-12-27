@@ -298,3 +298,18 @@ export interface OnionStorage { commodity: string; rows: OnionStorageRow[]; note
 
 export interface DistrictStatRow { taluka: string | null; season: string; crop_year: string; measure: "area_final" | "area_planted" | "area_normal" | "production" | "yield"; value: number; unit: string; stage: string; as_of: string | null; source_url: string; note: string | null; confidence: "high" | "medium" | "low" }
 export interface DistrictStats { state: string; districts: { district: string; rows: DistrictStatRow[] }[]; note: string }
+
+/** /v1/bestmarket/<crop>: today's price for every market with a recent report; forecasts for day 7, 14, 28 where they exist. */
+export interface BestMarketDay { p10: number; p50: number; p90: number; model: string; from_horizons: number[] }
+export interface BestMarketRow {
+  id: number; name: string; names: Record<string, string>; district: string; state: string; lat: number; lon: number;
+  today: { price: number; date: string }; arrivals_t_per_day: number | null; is_synthetic: boolean;
+  forecast?: Record<string, BestMarketDay>;
+}
+export interface BestMarketSnapshot {
+  commodity: string; as_of: string; forecast_issue: string | null; days: number[]; markets: BestMarketRow[];
+  median_price: number; left_out_outliers: string[];
+  costs: { freight_rs_per_tonne_km: { light_truck: number; average: number; heavy_trailer: number }; freight_source: string;
+    road_factor: number; storage_loss_pct_week: number; max_hold_days: number };
+  notes: Record<string, string>;
+}

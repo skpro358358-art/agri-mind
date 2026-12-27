@@ -2,9 +2,10 @@
 import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 
+import { BestMarketView } from "@/components/BestMarket";
 import { CropPicker, useCommodities } from "@/components/CropPicker";
 import { CostsCard, MarketPicker } from "@/components/WorldViews";
-import { Banner, BigButton, C, Card, ErrorBox, H1, H2, Loading, P, Screen, SignInCard, useAsync } from "@/components/ui";
+import { Banner, BigButton, C, Card, Chip, ErrorBox, H1, H2, Loading, P, Screen, SignInCard, useAsync } from "@/components/ui";
 import { api, LOGIN_ENABLED } from "@/lib/api";
 import { rupees, uniqueMarkets } from "@/lib/format";
 import { marketName, useSession } from "@/lib/session";
@@ -31,6 +32,7 @@ export default function Advisor() {
   const [res, setRes] = useState<AdvisorResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
+  const [mode, setMode] = useState<"best" | "mine">("best");
   useEffect(() => {          // each crop has its own storage loss (tomato rots fast); reset when the crop changes
     if (info) setLoss(String(info.storage_loss_pct_week));
     setRes(null);
@@ -60,7 +62,12 @@ export default function Advisor() {
     <Screen>
       <H1>{t("advisor")}</H1>
       <CropPicker />
-      {guest && LOGIN_ENABLED ? <SignInCard /> : me.loading && !me.data ? <Loading /> : me.error || !me.data ? <ErrorBox onRetry={me.reload} error={me.error} /> : (
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <Chip label={t("bmModeBest")} selected={mode === "best"} onPress={() => setMode("best")} />
+        <Chip label={t("bmModeMine")} selected={mode === "mine"} onPress={() => setMode("mine")} />
+      </View>
+      {mode === "best" ? <BestMarketView /> : null}
+      {mode === "best" ? null : guest && LOGIN_ENABLED ? <SignInCard /> : me.loading && !me.data ? <Loading /> : me.error || !me.data ? <ErrorBox onRetry={me.reload} error={me.error} /> : (
         <Card>
           <P>{t("quantity")}</P>
           <TextInput style={num} keyboardType="decimal-pad" value={qty} onChangeText={setQty} accessibilityLabel={t("quantity")} />
@@ -85,9 +92,9 @@ export default function Advisor() {
           <BigButton label={t("compare")} onPress={run} disabled={busy} />
         </Card>
       )}
-      {err ? <ErrorBox onRetry={run} /> : null}
-      <CostsCard />
-      {res ? (
+      {mode === "mine" && err ? <ErrorBox onRetry={run} /> : null}
+      {mode === "mine" ? <CostsCard /> : null}
+      {mode === "mine" && res ? (
         <Card>
           <H2>{t("bestOption")}</H2>
           <Text style={{ fontSize: 24, fontWeight: "800", color: C.green }}>

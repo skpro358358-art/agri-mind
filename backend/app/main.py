@@ -10,6 +10,7 @@ from app.api import (
     admin,
     advisor,
     auth,
+    bestmarket,
     compare,
     eway,
     exports,
@@ -60,5 +61,5 @@ def health() -> dict:
     return {"status": "ok", "env": s.env, "synthetic_data_allowed": s.allow_synthetic_data}
 
 
-for r in (auth.router, public.router, me.router, advisor.router, exports.router, supply.router, accuracy.router, compare.router, weather.router, world.router, eway.router, gov.router, satellite.router, admin.router):
+for r in (auth.router, public.router, me.router, advisor.router, bestmarket.router, exports.router, supply.router, accuracy.router, compare.router, weather.router, world.router, eway.router, gov.router, satellite.router, admin.router):
     app.include_router(r)
