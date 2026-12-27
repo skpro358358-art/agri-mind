@@ -37,7 +37,7 @@ export default function AccuracyScreen() {
         <Text style={[s.v, { color: better ? C.up : C.ink }]}>
           {t("accRow", { e: r.MAPE ?? "–", n: r.MAPE_no_change ?? "–" })}
         </Text>
-        <Text style={s.muted}>{t("accDetail", { c: r.coverage_80 ?? "–", d: r.direction_acc ?? "–" })}</Text>
+        <Text style={s.muted}>{t("accDetail", { c: r.coverage_latest ?? r.coverage_80 ?? "–", d: r.direction_acc ?? "–" })}</Text>
         {method ? <Text style={s.muted}>{t("methodLabel", { m: METHOD[method] ?? method })}</Text> : null}
         {rule && rule.gain_pct != null ? (
           <Text style={s.muted}>{rule.served === "baseline"
@@ -84,7 +84,9 @@ export default function AccuracyScreen() {
                     <Text style={[s.v, { color: m.WAPE_no_change != null && m.WAPE > m.WAPE_no_change ? C.down : C.ink }]}>
                       {t("accRow", { e: m.WAPE, n: m.WAPE_no_change ?? "–" })}
                     </Text>
-                    {m.WAPE_no_change != null && m.WAPE > m.WAPE_no_change ? <Text style={[s.muted, { color: C.down }]}>{t("worseThanNoChange")}</Text> : null}
+                    {m.WAPE_no_change != null && m.WAPE > m.WAPE_no_change ? (
+                      <Text style={[s.muted, { color: C.down }]}>{t("worseThanNoChange")}{m.served === "no_change" ? " " + t("weakServedNoChange") : ""}</Text>
+                    ) : null}
                   </View>
                 ))}
               </Card>

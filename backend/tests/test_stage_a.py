@@ -144,3 +144,22 @@ def test_merge_reports_fills_in_missing_files_for_same_backtest(tmp_path):
     (saved / "backtest_stamp_real_onion.txt").write_text("2027-01-03T08:00:00+05:30")  # newer weekly backtest wins
     mr.merge(saved, repo)
     assert (repo / "champions_real_onion.csv").read_text() == "old-selection"
+
+
+def test_accuracy_backtest_shows_rule_and_out_of_time_range(tmp_path):
+    from app.api.accuracy import backtest, detail
+    (tmp_path / "backtest_metrics_real_onion.csv").write_text(
+        "model,target,horizon,n,MAPE,WAPE,RMSE,coverage_80,direction_acc\n"
+        "lightgbm,price,30,900,22,22.7,1,76.2,55\npersistence,price,30,900,25,25.4,1,83,4\n")
+    (tmp_path / "champions_real_onion.csv").write_text(
+        "target,horizon,champion,model_tested,baseline,gain_pct,gain_lo,gain_hi,served_by_rule\n"
+        "price,30,lightgbm,lightgbm,persistence,10.37,7.95,12.52,model\n")
+    (tmp_path / "accuracy_detail_real_onion.json").write_text(json.dumps({
+        "big_move_pct": 20, "by_horizon": [{"horizon": 30, "champion": "lightgbm", "range_held_latest": {"model": 80.0},
+                                            "big_moves": {"n": 1}}],
+        "by_market": {"5": {"30": {"n": 900, "WAPE": 30.0, "WAPE_no_change": 21.4, "served": "no_change"}}}}))
+    r = backtest("onion", tmp_path)["by_horizon"][0]
+    assert r["coverage_80"] == 76.2 and r["coverage_latest"] == 80.0 and r["WAPE_no_change"] == 25.4
+    assert r["rule"] == {"model_tested": "lightgbm", "served": "model", "gain_pct": 10.4, "gain_lo": 8.0, "gain_hi": 12.5}
+    w = detail("onion", {5: "Hubballi"}, tmp_path)["weak_markets"][0]
+    assert w["market"] == "Hubballi" and w["served"] == "no_change"

@@ -206,10 +206,13 @@ export interface CompareRow {
 export interface MarketCompare { commodity: string; state: string; as_of: string; median_rs_qtl: number; fresh_days: number; markets: CompareRow[] }
 export interface AccuracyRow {
   horizon: number; n: number; MAPE: number | null; MAPE_no_change: number | null; WAPE?: number | null; RMSE?: number | null;
-  coverage_80: number | null; direction_acc: number | null;
+  coverage_80: number | null; direction_acc: number | null; coverage_latest?: number | null;
 }
 export interface BigMoveRow { horizon: number; champion: string; n: number; share_pct: number; WAPE: number | null; WAPE_no_change: number | null; coverage_80: number | null; direction_acc: number | null }
-export interface WeakMarket { market_id: number; market: string; n: number; WAPE: number; WAPE_no_change: number | null; coverage_80: number | null }
+export interface WeakMarket {
+  market_id: number; market: string; n: number; WAPE: number; WAPE_no_change: number | null; coverage_80: number | null;
+  served?: "model" | "no_change";
+}
 export interface AccuracyDetail { big_move_pct: number; big_moves: BigMoveRow[]; weak_horizon: number; weak_markets: WeakMarket[]; markets_measured: number }
 /** Strict rule: a model is served only if it beats the best baseline by >= 2% with the 90% range above zero. */
 export interface RuleResult {

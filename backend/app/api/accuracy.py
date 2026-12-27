@@ -61,6 +61,12 @@ def backtest(commodity: str, reports: Path = REPORTS) -> dict | None:
     champ = {h: r["champion"] for h, r in crow.items()}
     with open(mp, encoding="utf-8") as f:
         rows = [r for r in csv.DictReader(f) if r["target"] == "price"]
+    import json
+    dp = reports / f"accuracy_detail_real_{commodity}.json"
+    held = {}
+    if dp.exists():     # how often the calibrated range held the price on the latest forecast dates (out of time)
+        for x in json.loads(dp.read_text()).get("by_horizon", []):
+            held[int(x["horizon"])] = (x.get("range_held_latest") or {}).get("model")
     out = []
     for h in sorted(champ):
         hr = {r["model"]: r for r in rows if int(r["horizon"]) == h}
@@ -70,6 +76,7 @@ def backtest(commodity: str, reports: Path = REPORTS) -> dict | None:
         out.append({"horizon": h, "champion": champ[h], **{k: _num(c.get(k)) for k in KEEP if k not in ("model", "horizon")},
                     "MAPE_no_change": _num(base.get("MAPE")) if base else None,
                     "WAPE_no_change": _num(base.get("WAPE")) if base else None,
+                    "coverage_latest": _num(held.get(h)),
                     # strict rule (app.ml.skill): the model tested, its gain over the best baseline and the 90% range
                     "rule": {"model_tested": crow[h].get("model_tested") or champ[h],
                              "served": crow[h].get("served_by_rule") or "model",
