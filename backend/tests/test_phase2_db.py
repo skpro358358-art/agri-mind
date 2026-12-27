@@ -66,7 +66,7 @@ def test_build_features(conn):
 
 
 def test_comtrade_missing_fetches_oldest_gaps_and_rebuilds_destinations(conn):
-    """Daily catch-up: only months with no India export row, oldest first, at most CATCHUP_PER_RUN per HS code."""
+    """Daily catch-up: only months with no India export row, newest first, at most CATCHUP_PER_RUN per HS code."""
     from app.exports.summary import rebuild
     payload = json.loads((FIX / "comtrade_india_onion_exports_202506.json").read_text())
     calls = []
@@ -83,8 +83,9 @@ def test_comtrade_missing_fetches_oldest_gaps_and_rebuilds_destinations(conn):
 
     out = flows.comtrade_missing(conn, FakeCT(), date(2026, 12, 27))
     onion = [p for h, p in calls if h == "070310"]
-    assert onion[0] == date(2019, 1, 1) and len(onion) == flows.CATCHUP_PER_RUN
+    assert onion[0] == date(2026, 8, 1) and len(onion) == flows.CATCHUP_PER_RUN   # newest first, 4-month lag
     assert date(2025, 6, 1) not in onion                       # already loaded by the earlier test
+    assert onion == sorted(onion, reverse=True)
     assert out["070310"]["fetched"] == flows.CATCHUP_PER_RUN and out["070310"]["missing"] > flows.CATCHUP_PER_RUN
     again = flows.comtrade_missing(conn, FakeCT(), date(2026, 12, 27))
     assert again["070310"]["missing"] == out["070310"]["missing"] - flows.CATCHUP_PER_RUN   # resumes, no repeats

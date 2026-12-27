@@ -358,12 +358,13 @@ def comtrade_extra(conn, ct, today: date, per_run: int = EXTRA_PER_RUN) -> dict:
 
 
 CATCHUP_FROM = date(2019, 1, 1)
-CATCHUP_PER_RUN = 24          # months per HS code per run, oldest first, so a new crop's history fills over a few days
+CATCHUP_PER_RUN = 24          # months per HS code per run, newest first (the latest 12 months show at once), so a new
+                              # crop's history back to 2019 fills over a few days
 CATCHUP_LAG_MONTHS = 4        # newer months are the monthly "comtrade" job's (Comtrade publishes ~2-4 months late)
 
 
 def comtrade_missing(conn, ct, today: date) -> dict:
-    """India's monthly exports for each active crop's HS code: fetch months from 2019 that have no row yet.
+    """India's monthly exports for each active crop's HS code: fetch months from 2019 that have no row yet, newest first.
     The monthly 'comtrade' job only refreshes the last 6 months, so a crop added later would otherwise never get
     its history (export destinations and the Dubai outlook would stay empty or short)."""
     from app.pipeline import ext_load as X
@@ -384,7 +385,7 @@ def comtrade_missing(conn, ct, today: date) -> dict:
                     months.append(m)
                 m = date(m.year + 1, 1, 1) if m.month == 12 else date(m.year, m.month + 1, 1)
             loaded, failed = 0, 0
-            for m in months[:CATCHUP_PER_RUN]:
+            for m in sorted(months, reverse=True)[:CATCHUP_PER_RUN]:
                 try:
                     loaded += X.load_trade(conn, ct.monthly(m, hs_code=hs))["loaded"]
                 except Exception:  # noqa: BLE001  one bad month must not stop the others; retried next run
