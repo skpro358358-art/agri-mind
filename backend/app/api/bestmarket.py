@@ -87,7 +87,7 @@ def snapshot(commodity: str, conn=Depends(get_conn)):
                       WHERE commodity_id=%s AND price_date >= %s - 30 AND arrival_tonnes > 0 GROUP BY 1, 2) x
                     GROUP BY 1)
             SELECT DISTINCT ON (m.id) m.id, m.name, m.names_i18n, ds.name, st.code, m.latitude::float, m.longitude::float,
-                   day.price, day.price_date, day.syn, arr.tonnes
+                   day.price, day.price_date, day.syn, arr.tonnes, st.name
             FROM day JOIN ref.markets m ON m.id = day.market_id LEFT JOIN arr ON arr.market_id = m.id
             JOIN ref.districts ds ON ds.id = m.district_id JOIN ref.states st ON st.id = ds.state_id
             WHERE m.parent_market_id IS NULL AND m.is_active AND m.latitude IS NOT NULL AND day.price > 0
@@ -114,8 +114,8 @@ def snapshot(commodity: str, conn=Depends(get_conn)):
     left_out = [r[1] for r in rows if not (median / OUTLIER <= r[7] <= median * OUTLIER)]
     rows = [r for r in rows if median / OUTLIER <= r[7] <= median * OUTLIER]
     markets = []
-    for mid, name, names, district, state, lat, lon, price, pdate, syn, tonnes in rows:
-        m = {"id": mid, "name": name, "names": names or {}, "district": district, "state": state,
+    for mid, name, names, district, state, lat, lon, price, pdate, syn, tonnes, state_name in rows:
+        m = {"id": mid, "name": name, "names": names or {}, "district": district, "state": state, "state_name": state_name,
              "lat": round(lat, 5), "lon": round(lon, 5), "today": {"price": round(price), "date": pdate.isoformat()},
              "arrivals_t_per_day": round(tonnes, 1) if tonnes else None, "is_synthetic": bool(syn)}
         if mid in fc:

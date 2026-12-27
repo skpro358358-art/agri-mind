@@ -1,4 +1,4 @@
-import { rank } from "../src/lib/bestmarket";
+import { bestPerState, rank, sizeOf } from "../src/lib/bestmarket";
 import type { BestMarketSnapshot } from "../src/lib/types";
 
 const f = (p50: number, model = "lightgbm") => ({ p10: p50 * 0.8, p50, p90: p50 * 1.2, model, from_horizons: [7] });
@@ -7,11 +7,11 @@ const snap: BestMarketSnapshot = {
   costs: { freight_rs_per_tonne_km: { light_truck: 11.03, average: 3.78, heavy_trailer: 1.51 }, freight_source: "x",
     road_factor: 1.3, storage_loss_pct_week: 1, max_hold_days: 28 },
   markets: [
-    { id: 4, name: "Pimpalgaon", names: {}, district: "Nashik", state: "MH", lat: 20.17, lon: 73.99, is_synthetic: false, arrivals_t_per_day: 2000,
+    { id: 4, name: "Pimpalgaon", names: {}, district: "Nashik", state: "MH", state_name: "Maharashtra", lat: 20.17, lon: 73.99, is_synthetic: false, arrivals_t_per_day: 2000,
       today: { price: 1600, date: "2026-12-26" }, forecast: { "7": f(1600, "persistence"), "14": f(1700) } },
-    { id: 7, name: "Pune", names: {}, district: "Pune", state: "MH", lat: 18.52, lon: 73.86, is_synthetic: false, arrivals_t_per_day: 1200,
+    { id: 7, name: "Pune", names: {}, district: "Pune", state: "MH", state_name: "Maharashtra", lat: 18.52, lon: 73.86, is_synthetic: false, arrivals_t_per_day: 1200,
       today: { price: 2000, date: "2026-12-26" }, forecast: { "7": f(2100) } },
-    { id: 9, name: "Far", names: {}, district: "X", state: "KA", lat: 12.97, lon: 77.59, is_synthetic: false, arrivals_t_per_day: 0.3,
+    { id: 9, name: "Far", names: {}, district: "X", state: "KA", state_name: "Karnataka", lat: 12.97, lon: 77.59, is_synthetic: false, arrivals_t_per_day: 0.3,
       today: { price: 2100, date: "2026-12-25" } },
   ],
 };
@@ -47,4 +47,13 @@ test("big yards only: tiny markets are left out, the chosen market stays", () =>
   const r = rank(small, 4, 0, "average", 1, 50);               // 50 qtl load -> needs >= 50 t a day
   expect(r.map((x) => x.m.id).sort()).toEqual([4, 7]);
   expect(rank(small, 4, 0, "average", 1, null).length).toBe(3);
+});
+
+test("best per state keeps one market per state, best first; size tags", () => {
+  const r = bestPerState(rank(snap, 4, 0, "average", 1));
+  expect(r.map((x) => x.m.state)).toEqual(["MH", "KA"].sort((a, b) => (a === r[0].m.state ? -1 : 1)));
+  expect(r.length).toBe(2);
+  expect(sizeOf(snap.markets[1], 50)).toBe("big");
+  expect(sizeOf(snap.markets[2], 50)).toBe("small");
+  expect(sizeOf({ arrivals_t_per_day: null }, 50)).toBe("unknown");
 });

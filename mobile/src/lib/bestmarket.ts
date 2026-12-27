@@ -20,6 +20,20 @@ export function bigEnough(m: { arrivals_t_per_day: number | null }, loadQuintals
   return m.arrivals_t_per_day != null && m.arrivals_t_per_day >= (BIG_YARD_FACTOR * loadQuintals) / 10;
 }
 
+export type Size = "big" | "small" | "unknown";
+
+/** big: takes 10x the load a day; small: reports arrivals below that; unknown: reports no arrival quantities. */
+export function sizeOf(m: { arrivals_t_per_day: number | null }, loadQuintals: number): Size {
+  if (m.arrivals_t_per_day == null) return "unknown";
+  return bigEnough(m, loadQuintals) ? "big" : "small";
+}
+
+/** The best market of each state, from rows already sorted best first. */
+export function bestPerState(rows: Ranked[]): Ranked[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => (seen.has(r.m.state) ? false : (seen.add(r.m.state), true)));
+}
+
 export function rank(snap: BestMarketSnapshot, originId: number, day: number, vehicle: Vehicle, lossPctWeek: number,
   minLoadQuintals: number | null = null): Ranked[] {
   const origin = snap.markets.find((m) => m.id === originId);

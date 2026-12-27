@@ -302,8 +302,8 @@ export interface DistrictStats { state: string; districts: { district: string; r
 /** /v1/bestmarket/<crop>: today's price for every market with a recent report; forecasts for day 7, 14, 28 where they exist. */
 export interface BestMarketDay { p10: number; p50: number; p90: number; model: string; from_horizons: number[] }
 export interface BestMarketRow {
-  id: number; name: string; names: Record<string, string>; district: string; state: string; lat: number; lon: number;
-  today: { price: number; date: string }; arrivals_t_per_day: number | null; is_synthetic: boolean;
+  id: number; name: string; names: Record<string, string>; district: string; state: string; state_name: string;
+  lat: number; lon: number; today: { price: number; date: string }; arrivals_t_per_day: number | null; is_synthetic: boolean;
   forecast?: Record<string, BestMarketDay>;
 }
 export interface BestMarketSnapshot {
