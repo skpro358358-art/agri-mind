@@ -9,7 +9,7 @@ import { C, Card, Chip, ErrorBox, H1, H2, Loading, P, Screen, useAsync } from "@
 import { api } from "@/lib/api";
 import { HttpError } from "@/lib/cache";
 import type { Key } from "@/lib/i18n";
-import { monthYear, qty, rupees } from "@/lib/format";
+import { monthYear, qty } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import type { DubaiEstimate, DubaiOutlook } from "@/lib/types";
 
@@ -19,7 +19,7 @@ const KIND: Record<DubaiEstimate["kind"], Key> = {
 const dh = (n: number) => n.toFixed(2);
 
 export default function Dubai() {
-  const { t, lang } = useSession();
+  const { t, lang, price } = useSession();
   const [view, setView] = useState<"outlook" | "competitors" | "world">("outlook");
   const data = useAsync(() => (view === "outlook" ? api.dubai().then((r) => r.data) : Promise.resolve(null)), [view]);
   const none = data.error instanceof HttpError && data.error.status === 404;
@@ -55,7 +55,7 @@ export default function Dubai() {
             {lastPub ? (
               <P muted>{t("comparedWith", { month: monthYear(lastPub.month, lang), v: dh(lastPub.aed_kg) })}</P>
             ) : null}
-            <P muted>{t("lasalgaonAt", { v: rupees(ahead.lasalgaon_rs_qtl) })}</P>
+            <P muted>{t("lasalgaonAt", { v: price(ahead.lasalgaon_rs_qtl) })}</P>
           </Card>
         ) : null}
         <Card>

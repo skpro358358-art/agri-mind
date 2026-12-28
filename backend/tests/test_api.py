@@ -302,3 +302,14 @@ def test_export_and_delete(env):
     with conn.cursor() as cur:
         cur.execute("SELECT count(*) FROM app.notifications")
         assert cur.fetchone()[0] == 0                                    # personal data gone
+
+
+def test_price_by_onion_type_and_variety(env):
+    c, gid = env["client"], env["ids"]["Lasalgaon"]
+    j = c.get(f"/v1/markets/{gid}/varieties", params={"end": "2026-12-20"}).json()
+    assert j["grouped"] is True and j["unit"]["price"] == "Rs/qtl"
+    red = next(t for t in j["types"] if t["type"] == "red")         # MSAMB "लाल" -> Red
+    assert red["date"] == "2026-12-19" and red["modal"] == 1950     # main yard only, latest day
+    assert all(v["type"] == "red" for v in j["varieties"]) and j["varieties"][0]["variety"] == "Red"
+    assert c.get(f"/v1/markets/{env['ids']['Vinchur']}/varieties").status_code == 404     # sub-yard
+    assert c.get(f"/v1/markets/{gid}/varieties", params={"end": "2025-01-01"}).status_code == 404   # nothing in 30 days

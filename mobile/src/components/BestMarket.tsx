@@ -7,16 +7,16 @@ import { Linking, Text, TextInput, View } from "react-native";
 import { MarketPicker } from "@/components/WorldViews";
 import { Banner, C, Card, Chip, ErrorBox, H2, Loading, P, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
-import { rupees } from "@/lib/format";
+import { rupees, UNITS } from "@/lib/format";
 import { marketName, useSession } from "@/lib/session";
-import { BIG_YARD_FACTOR, bestPerState, rank, sizeOf, VEHICLES, type Ranked, type Vehicle } from "@/lib/bestmarket";
+import { BIG_YARD_FACTOR, bestPerState, rank, sizeOf, type TypeFilter, VEHICLES, type Ranked, type Vehicle } from "@/lib/bestmarket";
 import type { Market } from "@/lib/types";
 
 const num = { fontSize: 20, borderWidth: 2, borderColor: C.line, borderRadius: 12, padding: 12, backgroundColor: "#fff", minWidth: 110 };
 const DEFAULT_ORIGIN = 4;          // Pimpalgaon Baswant, when no market is followed on this device
 
 export function BestMarketView() {
-  const { t, lang, crop, pendingMarkets } = useSession();
+  const { t, lang, crop, pendingMarkets, price, unit, setUnit } = useSession();
   const snap = useAsync(() => api.bestMarket(crop).then((r) => r.data), [crop]);
   const [origin, setOrigin] = useState<number | null>(null);
   const [qty, setQty] = useState("50");
@@ -25,6 +25,7 @@ export function BestMarketView() {
   const [day, setDay] = useState(0);
   const [bigOnly, setBigOnly] = useState(false);
   const [byState, setByState] = useState(false);
+  const [otype, setOtype] = useState<TypeFilter>("all");
   const data = snap.data;
 
   useEffect(() => {            // start from a followed market, else Pimpalgaon; storage loss = the crop's default
@@ -42,8 +43,8 @@ export function BestMarketView() {
   const hasForecasts = !!data?.markets.some((m) => m.forecast);
   const byDay = useMemo(() => {
     if (!data || origin == null) return {} as Record<number, Ranked[]>;
-    return Object.fromEntries([0, ...data.days].map((d) => [d, allowed(d) ? rank(data, origin, d, vehicle, lossN, minLoad) : []]));
-  }, [data, origin, vehicle, lossN, minLoad]);
+    return Object.fromEntries([0, ...data.days].map((d) => [d, allowed(d) ? rank(data, origin, d, vehicle, lossN, minLoad, otype) : []]));
+  }, [data, origin, vehicle, lossN, minLoad, otype]);
 
   if (snap.loading && !data) return <Loading />;
   if (snap.error || !data) return <ErrorBox onRetry={snap.reload} error={snap.error} />;
@@ -72,6 +73,25 @@ export function BestMarketView() {
         <MarketPicker markets={pickerMarkets} value={origin} onChange={setOrigin} />
         <P>{t("quantity")}</P>
         <TextInput style={num} keyboardType="decimal-pad" value={qty} onChangeText={setQty} accessibilityLabel={t("quantity")} />
+        {q > 0 ? <P muted>{t("qtyInTonnes", { t: Math.round(q * 10) / 100, kg: Math.round(q * 100).toLocaleString("en-IN") })}</P> : null}
+        {crop === "onion" ? (
+          <>
+            <P>{t("bmType")}</P>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {(["all", "red", "white"] as TypeFilter[]).map((o) => (
+                <Chip key={o} label={t(o === "all" ? "bmTypeAll" : o === "red" ? "bmTypeRed" : "bmTypeWhite")} selected={otype === o}
+                  onPress={() => { setOtype(o); if (o !== "all") setDay(0); }} />
+              ))}
+            </View>
+            {otype !== "all" ? <P muted>{t("bmTypeNote")}</P> : null}
+          </>
+        ) : null}
+        <P>{t("unitTitle")}</P>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {UNITS.map((u) => (
+            <Chip key={u} label={t(u === "t" ? "unitT" : u === "kg" ? "unitKg" : "unitQtl")} selected={unit === u} onPress={() => setUnit(u)} />
+          ))}
+        </View>
         <P>{t("bmVehicle")}</P>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {VEHICLES.map((v) => (
@@ -90,21 +110,22 @@ export function BestMarketView() {
         <Card>
           <H2>{t("bestOption")}</H2>
           <Text style={{ fontSize: 22, fontWeight: "800", color: C.green }}>
-            {marketName(best.m, lang)} · {when(best.day)}: {rupees(best.net)}{t("perQtl")}
+            {marketName(best.m, lang)} · {when(best.day)}: {price(best.net)}
           </Text>
           <P>{extra != null && extra > 0 ? t("bmExtra", { amount: rupees(extra), market: originName })
             : t("bmNoExtra", { market: originName })}</P>
           <P muted>{marketPlace(best)} · {sizeText(best, q, t)}</P>
-          {best.day > 0 && best.netLo != null ? <P muted>{t("likelyRange", { lo: rupees(best.netLo), hi: rupees(best.netHi) })}</P> : null}
+          {best.day > 0 && best.netLo != null ? <P muted>{t("likelyRange", { lo: price(best.netLo, true), hi: price(best.netHi) })}</P> : null}
           {bestBig && bestBig !== best && sizeOf(best.m, Math.max(q, 1)) !== "big" ? (
-            <P>{t("bmBestBig", { market: `${marketName(bestBig.m, lang)}, ${bestBig.m.state_name}`, day: when(bestBig.day), v: rupees(bestBig.net) })}</P>
+            <P>{t("bmBestBig", { market: `${marketName(bestBig.m, lang)}, ${bestBig.m.state_name}`, day: when(bestBig.day), v: price(bestBig.net) })}</P>
           ) : null}
         </Card>
       ) : null}
 
       <Card>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {[0, ...data.days].map((d) => <Chip key={d} label={when(d)} selected={day === d} onPress={() => setDay(d)} />)}
+          {[0, ...data.days].filter((d) => otype === "all" || d === 0)
+            .map((d) => <Chip key={d} label={when(d)} selected={day === d} onPress={() => setDay(d)} />)}
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           <Chip label={t("bmByMarket")} selected={!byState} onPress={() => setByState(false)} />
@@ -131,19 +152,19 @@ export function BestMarketView() {
 }
 
 function RowView({ r, q, day }: { r: Ranked; q: number; day: number }) {
-  const { t, lang } = useSession();
+  const { t, lang, price } = useSession();
   return (
     <View style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8, gap: 2, backgroundColor: r.origin ? C.greenSoft : undefined }}>
       <Text style={{ fontSize: 18, fontWeight: "700", color: C.ink }}>
-        {marketName(r.m, lang)}{r.origin ? ` · ${t("bmYourMarket")}` : ""}: {rupees(r.net)}{t("perQtl")}
+        {marketName(r.m, lang)}{r.origin ? ` · ${t("bmYourMarket")}` : ""}: {price(r.net)}
       </Text>
       <Text style={{ fontSize: 15, color: C.muted }}>
-        {marketPlace(r)} · {t("bmRowKm", { km: r.km, tr: rupees(r.transport) })} · {t("bmPrice", { p: rupees(r.price) })}
+        {marketPlace(r)} · {t("bmRowKm", { km: r.km, tr: price(r.transport) })} · {t("bmPrice", { p: price(r.price) })}
         {day === 0 ? ` (${r.m.today.date})` : ""}
       </Text>
       {!r.origin ? <Text style={{ fontSize: 14, color: sizeOf(r.m, Math.max(q, 1)) === "big" ? C.muted : C.ink }}>{sizeText(r, q, t)}</Text> : null}
       {q > 0 ? <Text style={{ fontSize: 15, color: C.ink }}>{t("bmTotal", { v: rupees(r.net * q) })}</Text> : null}
-      {day > 0 && r.netLo != null ? <Text style={{ fontSize: 15, color: C.muted }}>{t("likelyRange", { lo: rupees(r.netLo), hi: rupees(r.netHi) })}</Text> : null}
+      {day > 0 && r.netLo != null ? <Text style={{ fontSize: 15, color: C.muted }}>{t("likelyRange", { lo: price(r.netLo, true), hi: price(r.netHi) })}</Text> : null}
       {r.model === "persistence" ? <Text style={{ fontSize: 14, color: C.muted }}>{t("bmNoChange")}</Text> : null}
     </View>
   );

@@ -4,9 +4,10 @@ import { useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 
 import { FanChart, PriceChart } from "@/components/charts";
+import { VarietyCard } from "@/components/Varieties";
 import { Banner, BigButton, C, Card, Chip, DIR_COLOR, ErrorBox, H2, Loading, P, Screen, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
-import { dayMonth, DIRECTION_ARROW, rupees, toggleSubscription } from "@/lib/format";
+import { bandsInUnit, dayMonth, DIRECTION_ARROW, pointsInUnit, toggleSubscription, type Unit } from "@/lib/format";
 import type { Key } from "@/lib/i18n";
 import { marketName, useSession } from "@/lib/session";
 import type { Range, Trust } from "@/lib/types";
@@ -59,7 +60,7 @@ function TrustPanel({ tr }: { tr: Trust }) {
 export default function MarketDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const mid = Number(id);
-  const { t, lang, crop } = useSession();
+  const { t, lang, crop, price, unit, per } = useSession();
   const { width } = useWindowDimensions();
   const chartW = Math.min(width, 720) - 64;
   const [range, setRange] = useState<Range>("1M");
@@ -80,26 +81,27 @@ export default function MarketDetail() {
         {prices.loading && !p ? <Loading /> : prices.error || !p ? <ErrorBox onRetry={prices.reload} error={prices.error} /> : (
           <>
             {prices.data?.offline ? <Banner text={t("offline", { time: new Date(prices.data.savedAt).toLocaleString() })} /> : null}
-            <PriceChart points={p.points} width={chartW} label={t("priceHistory")} lang={lang} />
+            <PriceChart points={pointsInUnit(p.points, unit as Unit)} width={chartW} label={`${t("priceHistory")} (${per})`} lang={lang} />
             <P muted>{t("arrivals")} ▮ · {t("mainYardMissing")}</P>
             <P muted>{t("sourceLine", { src: "MSAMB, Agmarknet (data.gov.in)", date: p.points.length ? dayMonth(p.points[p.points.length - 1].date, lang) : "–" })}</P>
             {p.is_synthetic ? <Banner tone="sample" text={t("sampleData")} /> : null}
           </>
         )}
       </Card>
+      <VarietyCard mid={mid} />
       <Card>
         <H2>{t("forecastTitle")}</H2>
         <Text onPress={() => router.push("/accuracy")} accessibilityRole="link"
           style={{ fontSize: 17, color: C.green, fontWeight: "700", textDecorationLine: "underline" }}>{t("accuracyLink")}</Text>
         {fc.loading && !fc.data ? <Loading /> : !f ? <P muted>{t("noForecast")}</P> : (
           <>
-            {p ? <FanChart history={p.points} forecast={f.price} issueDate={f.issue_date} width={chartW} legend={t("chartLegend")} lang={lang} /> : null}
+            {p ? <FanChart history={pointsInUnit(p.points, unit as Unit)} forecast={bandsInUnit(f.price, unit as Unit)} issueDate={f.issue_date} width={chartW} legend={t("chartLegend")} lang={lang} /> : null}
             {f.price.map((x) => (
               <View key={x.horizon_days} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 10, gap: 4 }}>
                 <Text style={{ fontSize: 20, fontWeight: "800", color: C.ink }}>
-                  {t("inDays", { n: x.horizon_days })}: {rupees(x.p50)}{t("perQtl")}
+                  {t("inDays", { n: x.horizon_days })}: {price(x.p50)}
                 </Text>
-                <P muted>{t("likelyRange", { lo: rupees(x.p10), hi: rupees(x.p90) })}</P>
+                <P muted>{t("likelyRange", { lo: price(x.p10, true), hi: price(x.p90) })}</P>
                 <Text style={{ fontSize: 18, fontWeight: "700", color: DIR_COLOR[x.direction] }}>
                   {DIRECTION_ARROW[x.direction]} {t(`dir_${x.direction}` as Key)} · {t("confidence", { n: Math.round(x.confidence * 100) })}
                 </Text>

@@ -7,11 +7,11 @@ import { CropPicker } from "@/components/CropPicker";
 import { C, Card, ErrorBox, Loading, P, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
 import { HttpError } from "@/lib/cache";
-import { dayMonth, pct, rupees } from "@/lib/format";
+import { dayMonth, pct } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
 export function Compare({ state = "MH" }: { state?: string }) {
-  const { t, lang, crop } = useSession();
+  const { t, lang, crop, price } = useSession();
   const data = useAsync(() => api.compare(crop, state).then((r) => r.data), [crop, state]);
   const none = data.error instanceof HttpError && data.error.status === 404;
   const d = data.data;
@@ -21,7 +21,7 @@ export function Compare({ state = "MH" }: { state?: string }) {
       {data.loading && !d ? <Loading /> : none ? <Card><P>{t("noPrice")}</P></Card>
         : data.error || !d ? <ErrorBox onRetry={data.reload} error={data.error} /> : (
         <>
-          <P muted>{t("compareIntro", { median: rupees(d.median_rs_qtl), n: d.markets.length })}</P>
+          <P muted>{t("compareIntro", { median: price(d.median_rs_qtl), n: d.markets.length })}</P>
           {d.markets.map((m) => (
             <Card key={m.market_id} onPress={() => router.push({ pathname: "/market/[id]", params: { id: String(m.market_id) } })}>
               <View style={s.row}>
@@ -30,7 +30,7 @@ export function Compare({ state = "MH" }: { state?: string }) {
                   <Text style={s.muted}>{m.district ?? ""} · {dayMonth(m.price_date, lang)}</Text>
                 </View>
                 <View style={{ alignItems: "flex-end" }}>
-                  <Text style={s.price}>{rupees(m.modal_rs_qtl)}</Text>
+                  <Text style={s.price}>{price(m.modal_rs_qtl)}</Text>
                   <Text style={[s.muted, { color: m.vs_median_pct >= 0 ? C.up : C.down }]}>
                     {t("vsMedian", { v: pct(m.vs_median_pct, 0) })}
                   </Text>

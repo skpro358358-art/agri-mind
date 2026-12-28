@@ -6,7 +6,7 @@ import { Alert, Platform, Share, Switch, TextInput, View } from "react-native";
 
 import { Banner, BigButton, C, Card, Chip, H1, H2, P, Screen, SignInCard, useAsync } from "@/components/ui";
 import { api, DEMO, LOGIN_ENABLED, SAME_ORIGIN, siteMeta, STATIC } from "@/lib/api";
-import { dayMonth } from "@/lib/format";
+import { dayMonth, UNITS } from "@/lib/format";
 import { LANGS, type Key } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 import type { Prefs } from "@/lib/types";
@@ -19,7 +19,7 @@ const confirmAsync = (msg: string): Promise<boolean> =>
     : new Promise((res) => Alert.alert("", msg, [{ text: "Cancel", onPress: () => res(false) }, { text: "OK", style: "destructive", onPress: () => res(true) }]));
 
 export default function Settings() {
-  const { t, lang, setLang, signOut, server, guest } = useSession();
+  const { t, lang, setLang, signOut, server, guest, unit, setUnit } = useSession();
   const meta = useAsync(() => (STATIC ? siteMeta().then((r) => r.data) : Promise.resolve(null)), []);
   const loaded = useAsync(() => (guest ? Promise.resolve(null) : api.prefs().then((r) => r.data)), [guest]);
   const [p, setP] = useState<Prefs | null>(null);
@@ -66,6 +66,15 @@ export default function Settings() {
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
           {LANGS.map((l) => <Chip key={l.code} label={l.label} selected={lang === l.code} onPress={() => changeLang(l.code)} />)}
         </View>
+      </Card>
+      <Card>
+        <H2>{t("unitTitle")}</H2>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          {UNITS.map((u) => (
+            <Chip key={u} label={t(u === "t" ? "unitT" : u === "kg" ? "unitKg" : "unitQtl")} selected={unit === u} onPress={() => setUnit(u)} />
+          ))}
+        </View>
+        <P muted>{t("unitNote")}</P>
       </Card>
       <BigButton kind="secondary" label={`🌍 ${t("exportMarkets")}`} onPress={() => router.push("/(tabs)/exports")} />
       {p ? (

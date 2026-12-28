@@ -15,7 +15,7 @@ import type { AdvisorResult } from "@/lib/types";
 const num = { fontSize: 20, borderWidth: 2, borderColor: C.line, borderRadius: 12, padding: 12, backgroundColor: "#fff", minWidth: 110 };
 
 export default function Advisor() {
-  const { t, lang, crop, guest, pendingMarkets } = useSession();
+  const { t, lang, crop, guest, pendingMarkets, price } = useSession();
   const me = useAsync(async () => {
     if (!guest) return (await api.me()).data;
     // no account: compare the markets chosen on this device (names from the market list)
@@ -79,7 +79,7 @@ export default function Advisor() {
               <P>{t("transport", { market: marketName({ name: s.market, names: s.names }, lang) })}</P>
               <TextInput style={num} keyboardType="decimal-pad" value={transport[s.market_id] ?? ""} placeholder="0"
                 onChangeText={(v) => setTransport({ ...transport, [s.market_id]: v })} accessibilityLabel={t("transport", { market: marketName({ name: s.market, names: s.names }, lang) })} />
-              {estimate(s.market_id) != null ? <P muted>{t("transportEst", { v: rupees(estimate(s.market_id)!) })}</P> : null}
+              {estimate(s.market_id) != null ? <P muted>{t("transportEst", { v: price(estimate(s.market_id)!) })}</P> : null}
             </View>
           ))}
           {estimates.length ? (
@@ -98,14 +98,14 @@ export default function Advisor() {
         <Card>
           <H2>{t("bestOption")}</H2>
           <Text style={{ fontSize: 24, fontWeight: "800", color: C.green }}>
-            {res.best.market} · {when(res.best.horizon_days)}: {rupees(res.best.p50)}{t("perQtl")}
+            {res.best.market} · {when(res.best.horizon_days)}: {price(res.best.p50)}
           </Text>
           <P>{res.extra_vs_selling_today_rs && res.extra_vs_selling_today_rs > 0
             ? t("extraVsToday", { amount: rupees(res.extra_vs_selling_today_rs) }) : t("noExtra")}</P>
           {res.options.map((o, i) => (
             <View key={i} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
-              <Text style={{ fontSize: 18, fontWeight: "700", color: C.ink }}>{o.market} · {when(o.horizon_days)}: {rupees(o.p50)}</Text>
-              {o.horizon_days > 0 ? <P muted>{t("likelyRange", { lo: rupees(o.p10), hi: rupees(o.p90) })}</P> : null}
+              <Text style={{ fontSize: 18, fontWeight: "700", color: C.ink }}>{o.market} · {when(o.horizon_days)}: {price(o.p50)}</Text>
+              {o.horizon_days > 0 ? <P muted>{t("likelyRange", { lo: price(o.p10, true), hi: price(o.p90) })}</P> : null}
             </View>
           ))}
           {res.is_synthetic ? <Banner tone="sample" text={t("sampleData")} /> : null}

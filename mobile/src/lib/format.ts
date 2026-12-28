@@ -39,6 +39,35 @@ export function indianGroup(n: number): string {
 
 export const rupees = (n: number | null | undefined): string => (n == null ? "–" : "₹" + indianGroup(n));
 
+/** Price units. Mandis report ₹ per quintal; exports are counted per tonne. 1 tonne = 10 quintals = 1,000 kg. */
+export type Unit = "qtl" | "t" | "kg";
+export const UNITS: Unit[] = ["qtl", "t", "kg"];
+
+/** A price given in ₹ per quintal, converted to the chosen unit. */
+export function inUnit(vQtl: number, unit: Unit): number {
+  return unit === "t" ? vQtl * 10 : unit === "kg" ? vQtl / 100 : vQtl;
+}
+
+/** "₹1,650" (per quintal), "₹16,500" (per tonne) or "₹16.5" (per kg), without the unit. */
+export function unitRupees(vQtl: number | null | undefined, unit: Unit): string {
+  if (vQtl == null) return "–";
+  if (unit !== "kg") return rupees(inUnit(vQtl, unit));
+  const v = Math.round(vQtl) / 100;
+  return "₹" + indianGroup(Math.trunc(v)) + (v % 1 ? (Math.abs(v) % 1).toFixed(2).slice(1).replace(/0$/, "") : "");
+}
+
+/** Price-history points and forecast bands in the chosen unit (for charts). */
+export function pointsInUnit<T extends { modal: number | null; min?: number | null; max?: number | null }>(pts: T[], unit: Unit): T[] {
+  if (unit === "qtl") return pts;
+  const c = (v: number | null | undefined) => (v == null ? v : inUnit(v, unit));
+  return pts.map((p) => ({ ...p, modal: c(p.modal), min: c(p.min), max: c(p.max) }));
+}
+
+export function bandsInUnit<T extends { p10: number; p50: number; p90: number }>(fs: T[], unit: Unit): T[] {
+  if (unit === "qtl") return fs;
+  return fs.map((x) => ({ ...x, p10: inUnit(x.p10, unit), p50: inUnit(x.p50, unit), p90: inUnit(x.p90, unit) }));
+}
+
 export const pct = (n: number | null | undefined, digits = 1): string =>
   n == null ? "" : `${n > 0 ? "+" : ""}${n.toFixed(digits)}%`;
 

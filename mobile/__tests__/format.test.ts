@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 import { changePct, dayMonth, indianGroup, pct, rupees } from "../src/lib/format";
-import { monthYear, uniqueMarkets, usd } from "../src/lib/format";
+import { bandsInUnit, inUnit, monthYear, pointsInUnit, uniqueMarkets, unitRupees, usd } from "../src/lib/format";
 
 test("Indian digit grouping", () => {
   expect(indianGroup(1928)).toBe("1,928");
@@ -43,4 +43,16 @@ test("toggleSubscription adds or removes one market for one crop and keeps the r
   expect(toggleSubscription(subs, 1, "onion")).toEqual([{ market_id: 1, commodity: "tomato" }]);   // tomato kept
   const many = Array.from({ length: 20 }, (_, i) => ({ market_id: i + 10, commodity: "onion" }));
   expect(toggleSubscription(many, 99, "onion")).toHaveLength(20);
+});
+
+test("prices in quintal, tonne and kg (1 t = 10 qtl = 1,000 kg)", () => {
+  expect(unitRupees(1650, "qtl")).toBe("₹1,650");
+  expect(unitRupees(1650, "t")).toBe("₹16,500");
+  expect(unitRupees(1650, "kg")).toBe("₹16.5");
+  expect(unitRupees(1600, "kg")).toBe("₹16");
+  expect(unitRupees(1625, "kg")).toBe("₹16.25");
+  expect(unitRupees(null, "t")).toBe("–");
+  expect(inUnit(2000, "t")).toBe(20000);
+  expect(pointsInUnit([{ modal: 1000, min: 800, max: null }], "kg")).toEqual([{ modal: 10, min: 8, max: null }]);
+  expect(bandsInUnit([{ p10: 1, p50: 2, p90: 3 }], "t")).toEqual([{ p10: 10, p50: 20, p90: 30 }]);
 });

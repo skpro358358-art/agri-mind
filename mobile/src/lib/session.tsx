@@ -3,6 +3,7 @@ import { getLocales } from "expo-localization";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { BUILD_API_URL, DEMO, setApiUrl, setToken } from "./api";
+import { unitRupees, UNITS, type Unit } from "./format";
 import { startLang, translate, type Key, type Lang } from "./i18n";
 
 interface Session {
@@ -26,11 +27,18 @@ interface Session {
   continueAsGuest: () => Promise<void>;
   signOut: () => Promise<void>;
   t: (key: Key, vars?: Record<string, string | number>) => string;
+  /** Price unit chosen in Settings (₹ per quintal, tonne or kg). */
+  unit: Unit;
+  setUnit: (u: Unit) => void;
+  /** A ₹-per-quintal price in the chosen unit, with the unit: "₹16,500/t". unitless=true leaves the unit off. */
+  price: (vQtl: number | null | undefined, unitless?: boolean) => string;
+  /** "/qtl", "/t" or "/kg" in the app language. */
+  per: string;
 }
 
 const Ctx = createContext<Session | null>(null);
 const K = { lang: "s:lang", token: "s:token", onboarded: "s:onboarded", role: "s:role", crop: "s:crop", server: "s:server",
-            markets: "s:markets" };
+            markets: "s:markets", unit: "s:unit" };
 
 const deviceLang = (): Lang => startLang(getLocales()[0]?.languageCode ?? "", process.env.EXPO_PUBLIC_DEFAULT_LANG);
 
@@ -43,14 +51,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [pendingMarkets, setPendingState] = useState<number[]>([]);
   const [crop, setCropState] = useState("onion");
   const [server, setServerState] = useState(BUILD_API_URL);
+  const [unit, setUnitState] = useState<Unit>("qtl");
 
   useEffect(() => {
     (async () => {
       // Storage can be unavailable (private browsing, sandboxed web views): fall back to defaults instead of hanging.
       const read = (k: string) => AsyncStorage.getItem(k).catch(() => null);
-      const [l, tk, ob, r, cr, sv, mk] = await Promise.all(
-        [K.lang, K.token, K.onboarded, K.role, K.crop, K.server, K.markets].map(read));
+      const [l, tk, ob, r, cr, sv, mk, un] = await Promise.all(
+        [K.lang, K.token, K.onboarded, K.role, K.crop, K.server, K.markets, K.unit].map(read));
       if (cr) setCropState(cr);
+      if (un && (UNITS as string[]).includes(un)) setUnitState(un as Unit);
       try {
         const ids = mk ? (JSON.parse(mk) as unknown) : [];
         if (Array.isArray(ids)) setPendingState(ids.filter((x): x is number => Number.isInteger(x)).slice(0, 20));
@@ -112,12 +122,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await AsyncStorage.multiRemove([K.token, K.onboarded]).catch(() => undefined);
   }, []);
   const t = useCallback((key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars), [lang]);
+  const setUnit = useCallback((u: Unit) => {
+    setUnitState(u);
+    void AsyncStorage.setItem(K.unit, u).catch(() => undefined);
+  }, []);
+  const per = translate(lang, unit === "t" ? "perT" : unit === "kg" ? "perKg" : "perQtl");
+  const price = useCallback((v: number | null | undefined, unitless = false) =>
+    unitRupees(v, unit) + (unitless || v == null ? "" : per), [unit, per]);
 
   const value = useMemo(
     () => ({ ready, lang, token, onboarded, guest: !token, role, pendingMarkets, crop, server, setServer, setCrop,
-             setLang, setRole, setPendingMarkets, signIn, finishOnboarding, continueAsGuest, signOut, t }),
+             setLang, setRole, setPendingMarkets, signIn, finishOnboarding, continueAsGuest, signOut, t, unit, setUnit, price, per }),
     [ready, lang, token, onboarded, role, pendingMarkets, crop, server, setServer, setCrop, setLang, setRole, setPendingMarkets, signIn,
-     finishOnboarding, continueAsGuest, signOut, t],
+     finishOnboarding, continueAsGuest, signOut, t, unit, setUnit, price, per],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

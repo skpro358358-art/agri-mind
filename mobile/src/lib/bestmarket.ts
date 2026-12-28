@@ -34,8 +34,12 @@ export function bestPerState(rows: Ranked[]): Ranked[] {
   return rows.filter((r) => (seen.has(r.m.state) ? false : (seen.add(r.m.state), true)));
 }
 
+/** "all" = every type except small onion (the snapshot's today price); otherwise one onion type, today only. */
+export type TypeFilter = "all" | "red" | "white";
+
 export function rank(snap: BestMarketSnapshot, originId: number, day: number, vehicle: Vehicle, lossPctWeek: number,
-  minLoadQuintals: number | null = null): Ranked[] {
+  minLoadQuintals: number | null = null, type: TypeFilter = "all"): Ranked[] {
+  if (type !== "all" && day > 0) return [];            // forecasts are for all types together
   const origin = snap.markets.find((m) => m.id === originId);
   if (!origin) return [];
   const rate = snap.costs.freight_rs_per_tonne_km[vehicle];
@@ -44,11 +48,13 @@ export function rank(snap: BestMarketSnapshot, originId: number, day: number, ve
   for (const m of snap.markets) {
     const f = day === 0 ? null : m.forecast?.[String(day)];
     if (day > 0 && !f) continue;
+    const today = type === "all" ? m.today : m.today_by_type?.[type];
+    if (!today) continue;
     if (minLoadQuintals != null && m.id !== originId && !bigEnough(m, minLoadQuintals)) continue;
     const km = m.id === originId ? 0 : (kmBetween(origin, m) ?? NaN) * snap.costs.road_factor;
     if (!Number.isFinite(km)) continue;
     const transport = Math.round((km * rate) / 10);              // Rs per quintal (1 tonne = 10 quintals)
-    const price = day === 0 ? m.today.price : f!.p50;
+    const price = day === 0 ? today.price : f!.p50;
     out.push({
       m, km: Math.round(km), transport, price, net: Math.round(price * keep - transport),
       netLo: f ? Math.round(f.p10 * keep - transport) : null, netHi: f ? Math.round(f.p90 * keep - transport) : null,

@@ -120,6 +120,7 @@ def export(out: Path, conn, client: TestClient) -> dict:
         for mid in ids:
             for rg in RANGES:
                 e.get(f"/v1/markets/{mid}/prices", {"range": rg, "commodity": c})
+            e.get(f"/v1/markets/{mid}/varieties", {"commodity": c})        # 404 (not saved): no price in 30 days
             if e.get(f"/v1/markets/{mid}/forecast", {"lang": "en", "commodity": c}) is not None:
                 nf += 1
                 for lang in LANGS[1:]:

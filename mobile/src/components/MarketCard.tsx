@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { api } from "@/lib/api";
-import { changePct, dayMonth, DIRECTION_ARROW, pct, rupees } from "@/lib/format";
+import { changePct, dayMonth, DIRECTION_ARROW, pct } from "@/lib/format";
 import { SPEECH_LOCALE, type Key, type Lang } from "@/lib/i18n";
 import { marketName, useSession } from "@/lib/session";
 import type { Forecast, Prices } from "@/lib/types";
@@ -19,19 +19,19 @@ export function useMarketData(id: number) {
 
 /** Compose the same text as the 7 AM brief, for the Listen button. */
 export function briefText(prices: Prices, fc: Forecast | null, t: (k: Key, v?: Record<string, string | number>) => string,
-  lang: Lang): string {
+  lang: Lang, price: (v: number | null | undefined) => string): string {
   const pts = prices.points.filter((p) => p.modal != null);
   const last = pts.at(-1);
   const parts: string[] = [marketName(prices.market, lang)];
-  if (last) parts.push(`${t("latest", { date: dayMonth(last.date, lang) })}: ${rupees(last.modal)} ${t("perQtl")}`);
-  for (const f of fc?.price ?? []) parts.push(`${t("inDays", { n: f.horizon_days })} ${rupees(f.p50)}`);
+  if (last) parts.push(`${t("latest", { date: dayMonth(last.date, lang) })}: ${price(last.modal)}`);
+  for (const f of fc?.price ?? []) parts.push(`${t("inDays", { n: f.horizon_days })} ${price(f.p50)}`);
   const lead = fc?.price.find((x) => x.horizon_days === 7);
   if (lead) parts.push(`${t("trend")} ${t(`dir_${lead.direction}` as Key)}, ${t("confidence", { n: Math.round(lead.confidence * 100) })}`);
   return parts.join(". ");
 }
 
 export function MarketCard({ id, alertText }: { id: number; alertText?: string }) {
-  const { t, lang } = useSession();
+  const { t, lang, price, per } = useSession();
   const { data, loading, error, reload } = useMarketData(id);
   if (loading && !data) return <Card><Loading /></Card>;
   if (error || !data) return <ErrorBox onRetry={reload} />;
@@ -42,7 +42,7 @@ export function MarketCard({ id, alertText }: { id: number; alertText?: string }
   const chg = changePct(last?.modal, prev?.modal);
   const lead = forecast?.price.find((f) => f.horizon_days === 7) ?? forecast?.price[0];
   const synthetic = prices.is_synthetic || !!forecast?.is_synthetic;
-  const speak = () => Speech.speak(briefText(prices, forecast, t, lang), { language: SPEECH_LOCALE[lang], rate: 0.9 });
+  const speak = () => Speech.speak(briefText(prices, forecast, t, lang, price), { language: SPEECH_LOCALE[lang], rate: 0.9 });
 
   return (
     <Card onPress={() => router.push({ pathname: "/market/[id]", params: { id: String(id) } })}>
@@ -57,7 +57,7 @@ export function MarketCard({ id, alertText }: { id: number; alertText?: string }
         <>
           <P muted>{t("latest", { date: dayMonth(last.date, lang) })}</P>
           <View style={st.row}>
-            <Text style={st.price}>{rupees(last.modal)}<Text style={st.unit}>{t("perQtl")}</Text></Text>
+            <Text style={st.price}>{price(last.modal, true)}<Text style={st.unit}>{per}</Text></Text>
             {chg != null ? <Text style={[st.chg, { color: chg >= 0 ? C.up : C.down }]}>{chg >= 0 ? "▲" : "▼"} {pct(chg)}</Text> : null}
           </View>
           {last.arrival_qtl != null ? <P>{t("arrival")}: {last.arrival_qtl.toLocaleString("en-IN")} {t("qtl")}</P> : null}
@@ -69,7 +69,7 @@ export function MarketCard({ id, alertText }: { id: number; alertText?: string }
             {cardHorizons(forecast.price).map((f) => (
               <View key={f.horizon_days} style={st.fcBox}>
                 <Text style={st.fcH}>{t("days", { n: f.horizon_days })}</Text>
-                <Text style={st.fcV}>{rupees(f.p50)}</Text>
+                <Text style={st.fcV}>{price(f.p50)}</Text>
               </View>
             ))}
           </View>

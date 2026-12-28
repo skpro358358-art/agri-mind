@@ -304,6 +304,8 @@ export interface BestMarketDay { p10: number; p50: number; p90: number; model: s
 export interface BestMarketRow {
   id: number; name: string; names: Record<string, string>; district: string; state: string; state_name: string;
   lat: number; lon: number; today: { price: number; date: string }; arrivals_t_per_day: number | null; is_synthetic: boolean;
+  /** Each onion type's price on its latest day this week (onion only). */
+  today_by_type?: Partial<Record<"red" | "white" | "small" | "organic" | "unstated", { price: number; date: string }>>;
   forecast?: Record<string, BestMarketDay>;
 }
 export interface BestMarketSnapshot {
@@ -312,4 +314,18 @@ export interface BestMarketSnapshot {
   costs: { freight_rs_per_tonne_km: { light_truck: number; average: number; heavy_trailer: number }; freight_source: string;
     road_factor: number; storage_loss_pct_week: number; max_hold_days: number };
   notes: Record<string, string>;
+}
+
+export type OnionType = "red" | "white" | "small" | "organic" | "unstated";
+
+/** /v1/markets/{id}/varieties: price by type and variety at one market (main yard), latest day in 30 days each. */
+export interface Varieties {
+  market: { id: number; name: string; names: Record<string, string> };
+  commodity: string;
+  days: number;
+  grouped: boolean;
+  types: { type: OnionType; date: string; modal: number; min: number | null; max: number | null; rows: number }[];
+  varieties: { variety: string; grade: string; type: OnionType | null; note: string; date: string; min: number | null;
+               modal: number; max: number | null; arrival_qtl: number | null; source: string; is_synthetic: boolean }[];
+  is_synthetic: boolean;
 }

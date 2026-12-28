@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.core.db import get_conn
 from app.core.lang import fill
 from app.core.timeutil import today_ist
+from app.varieties import TYPES, grouped, note_of, type_of
 
 router = APIRouter(prefix="/v1", tags=["market data"])
 DISCLAIMER = {"en": "Forecasts are probabilistic estimates, not guaranteed prices. Not financial advice.",
@@ -102,6 +103,57 @@ def prices(market_id: int, commodity: str = "onion", range: str = Query("1M", pa
             "points": [{"date": r[0].isoformat(), "modal": round(r[1]) if r[1] else None,
                         "min": r[2], "max": r[3], "arrival_qtl": round(r[4]) if r[4] is not None else None,
                         "main_yard_reported": r[5], "days": r[7]} for r in rows]}
+
+
+VARIETY_DAYS = 30
+
+
+@router.get("/markets/{market_id}/varieties")
+def varieties(market_id: int, commodity: str = "onion", end: date | None = None, conn=Depends(get_conn)):
+    """Price by type and variety at one market (main yard), as the market reported it: for each variety and grade,
+    its latest day in the last 30 days. For onion, each variety is put in a type (red, white, small onion, organic,
+    not stated: app/varieties.py), and each type gets one price for its latest day (weighted by arrivals where given).
+    The market's headline price elsewhere in the app is all types except small onion together."""
+    end = end or today_ist()
+    with conn.cursor() as cur:
+        cid = _commodity_id(cur, commodity)
+        cur.execute("SELECT name, names_i18n FROM ref.markets WHERE id=%s AND parent_market_id IS NULL", (market_id,))
+        m = cur.fetchone()
+        if not m:
+            raise HTTPException(404, "Market not found (use the main APMC id)")
+        cur.execute("""
+            SELECT DISTINCT ON (coalesce(v.name, ''), coalesce(p.grade, ''))
+                   v.name, p.grade, p.price_date, p.min_price::float, p.modal_price::float, p.max_price::float,
+                   p.arrival_tonnes::float, s.code, p.is_synthetic
+            FROM mkt.v_prices_canonical p LEFT JOIN ref.varieties v ON v.id = p.variety_id
+            JOIN ref.data_sources s ON s.id = p.source_id
+            WHERE p.market_id=%s AND p.commodity_id=%s AND p.price_date BETWEEN %s - %s AND %s AND p.modal_price > 0
+            ORDER BY coalesce(v.name, ''), coalesce(p.grade, ''), p.price_date DESC""",
+                    (market_id, cid, end, VARIETY_DAYS, end))
+        rows = cur.fetchall()
+    if not rows:
+        raise HTTPException(404, "No prices in the last 30 days")
+    items = [{"variety": v or "", "grade": g or "", "type": type_of(commodity, v), "note": note_of(commodity, v),
+              "date": d.isoformat(), "min": mn, "modal": round(md), "max": mx,
+              "arrival_qtl": round(a * 10) if a is not None else None, "source": src, "is_synthetic": syn}
+             for v, g, d, mn, md, mx, a, src, syn in rows]
+    types = []
+    if grouped(commodity):
+        for t in TYPES:
+            its = [i for i in items if i["type"] == t]
+            if not its:
+                continue
+            last = max(i["date"] for i in its)
+            day = [i for i in its if i["date"] == last]
+            w = sum(i["arrival_qtl"] or 0 for i in day)
+            price = (sum(i["modal"] * (i["arrival_qtl"] or 0) for i in day) / w) if w else sum(i["modal"] for i in day) / len(day)
+            types.append({"type": t, "date": last, "modal": round(price), "rows": len(its),
+                          "min": min((i["min"] for i in day if i["min"] is not None), default=None),
+                          "max": max((i["max"] for i in day if i["max"] is not None), default=None)})
+    items.sort(key=lambda i: (TYPES.index(i["type"]) if i["type"] in TYPES else 9, -i["modal"]))
+    return {"market": {"id": market_id, "name": m[0], "names": m[1] or {}}, "commodity": commodity,
+            "unit": {"price": "Rs/qtl", "arrival": "qtl"}, "days": VARIETY_DAYS, "grouped": grouped(commodity),
+            "types": types, "varieties": items, "is_synthetic": any(i["is_synthetic"] for i in items)}
 
 
 @router.get("/districts")

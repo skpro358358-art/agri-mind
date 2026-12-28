@@ -57,3 +57,11 @@ test("best per state keeps one market per state, best first; size tags", () => {
   expect(sizeOf(snap.markets[2], 50)).toBe("small");
   expect(sizeOf({ arrivals_t_per_day: null }, 50)).toBe("unknown");
 });
+
+test("onion type filter uses that type's price today and gives no future days", () => {
+  const typed = { ...snap, markets: snap.markets.map((m) => (m.id === 7 ? { ...m, today_by_type: { red: { price: 2600, date: "2026-12-26" } } } : m)) };
+  const r = rank(typed, 4, 0, "average", 1, null, "red");
+  expect(r.map((x) => x.m.id)).toEqual([7]);                    // only markets that reported red onion
+  expect(r[0].price).toBe(2600);
+  expect(rank(typed, 4, 7, "average", 1, null, "red")).toEqual([]);
+});

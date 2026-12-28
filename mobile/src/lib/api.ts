@@ -5,7 +5,7 @@ import { Platform } from "react-native";
 import { cachedGet, HttpError, type CachedResult } from "./cache";
 import * as demo from "./demo";
 import { type AdvisorBase, combineAdvisor, filterMarkets, staticPath } from "./static";
-import type { AdvisorResult, AlertItem, Commodity, ExportCountry, ExportDestinations, Forecast, Market, Me, Prefs, Prices, Range, CropSupply, DubaiOutlook, MarketCompare, Accuracy, ColdStorage, OnionBalance, WeatherReport, Competitors, WorldOnion, Costs, Eway, Satellite, GovBuffer, DistrictStats, OnionStorage, BestMarketSnapshot } from "./types";
+import type { AdvisorResult, AlertItem, Commodity, ExportCountry, ExportDestinations, Forecast, Market, Me, Prefs, Prices, Range, CropSupply, DubaiOutlook, MarketCompare, Accuracy, ColdStorage, OnionBalance, WeatherReport, Competitors, WorldOnion, Costs, Eway, Satellite, GovBuffer, DistrictStats, OnionStorage, BestMarketSnapshot, Varieties } from "./types";
 
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === "1";
 // Build-time default. An empty EXPO_PUBLIC_API_URL (the "laptop" build) means: ask on first launch (src/app/server.tsx).
@@ -94,6 +94,15 @@ export const api = {
     DEMO ? Promise.resolve(wrap(demo.DEMO_COMMODITIES)) : get("/v1/commodities"),
   prices: (id: number, range: Range, crop = "onion"): Promise<CachedResult<Prices>> =>
     DEMO ? Promise.resolve(wrap(demo.demoPrices(id, crop))) : get(`/v1/markets/${id}/prices?range=${range}&commodity=${crop}`),
+  /** Price by type and variety; null when the market reported nothing in 30 days (404). */
+  varieties: async (id: number, crop = "onion"): Promise<CachedResult<Varieties> | null> => {
+    if (DEMO) return null;
+    try {
+      return await get<Varieties>(`/v1/markets/${id}/varieties?commodity=${crop}`);
+    } catch {
+      return null;
+    }
+  },
   forecast: async (id: number, lang: string, crop = "onion"): Promise<CachedResult<Forecast | null>> => {
     if (DEMO) return wrap(demo.demoForecast(id, crop));
     try {

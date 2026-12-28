@@ -28,6 +28,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.api.world import FREIGHT, ROAD_FACTOR
 from app.core.db import get_conn
 from app.core.timeutil import today_ist
+from app.varieties import grouped, type_of
 
 router = APIRouter(prefix="/v1/bestmarket", tags=["bestmarket"])
 DAYS = (7, 14, 28)
@@ -107,6 +108,25 @@ def snapshot(commodity: str, conn=Depends(get_conn)):
             fc.setdefault(mid, {})[int(h)] = {"p10": p10, "p50": p50, "p90": p90, "model": model}
         cur.execute("SELECT max(issue_date) FROM ml.forecasts WHERE commodity_id=%s AND target='PRICE'", (cid,))
         issue = cur.fetchone()[0]
+        by_type: dict[int, dict[str, dict]] = {}
+        if grouped(commodity):      # each type's price on its latest day this week (arrival-weighted where given)
+            cur.execute("""SELECT p.market_id, p.price_date, v.name, p.modal_price::float, p.arrival_tonnes::float
+                           FROM mkt.v_prices_canonical p LEFT JOIN ref.varieties v ON v.id = p.variety_id
+                           WHERE p.commodity_id=%s AND p.price_date BETWEEN %s - %s AND %s AND p.modal_price > 0
+                           ORDER BY p.market_id, p.price_date""", (cid, d, PRICE_DAYS, d))
+            acc: dict[tuple[int, str], list] = {}
+            for mid, pdate, vname, modal, arr in cur.fetchall():
+                key = (mid, type_of(commodity, vname))
+                a = acc.get(key)
+                if a is None or pdate > a[0]:
+                    a = acc[key] = [pdate, 0.0, 0.0, 0.0, 0]          # date, sum p*w, sum w, sum p, n
+                if pdate == a[0]:
+                    a[1] += modal * (arr or 0)
+                    a[2] += arr or 0
+                    a[3] += modal
+                    a[4] += 1
+            for (mid, t), (pdate, pw, w, ps, n) in acc.items():
+                by_type.setdefault(mid, {})[t] = {"price": round(pw / w if w else ps / n), "date": pdate.isoformat()}
     if not rows:
         raise HTTPException(404, "No recent prices for this crop")
     prices = sorted(r[7] for r in rows)
@@ -118,6 +138,8 @@ def snapshot(commodity: str, conn=Depends(get_conn)):
         m = {"id": mid, "name": name, "names": names or {}, "district": district, "state": state, "state_name": state_name,
              "lat": round(lat, 5), "lon": round(lon, 5), "today": {"price": round(price), "date": pdate.isoformat()},
              "arrivals_t_per_day": round(tonnes, 1) if tonnes else None, "is_synthetic": bool(syn)}
+        if mid in by_type:
+            m["today_by_type"] = by_type[mid]
         if mid in fc:
             f = read_days(fc[mid])
             if f:
@@ -131,5 +153,7 @@ def snapshot(commodity: str, conn=Depends(get_conn)):
             "notes": {"interpolated": "Day 14 and day 28 are read between the 7-, 15- and 30-day forecasts.",
                       "not_included": "Market fees, commission, loading and unloading are not included.",
                       "distance": "Road distance is estimated as 1.3 times the straight-line distance.",
+                      "types": "today_by_type: each onion type's price on its latest day this week (red, white, small,"
+                               " organic, unstated = the market gave no type). Forecasts are for all types together.",
                       "left_out": "Uzhavar Sandhai (retail) markets, small onion / shallot prices, and prices more than "
                                   "3 times (or under a third of) the median of all markets are left out."}}
