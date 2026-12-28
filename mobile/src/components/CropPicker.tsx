@@ -15,11 +15,13 @@ export function useCommodities() {
 export const cropName = (c: Commodity | undefined, code: string, lang: Parameters<typeof marketName>[1]) =>
   c ? marketName(c, lang) : code;
 
-export function CropPicker() {
+/** logo: show the logo at the row's right end (pages where this row is the first line). Elsewhere the logo sits
+ *  at the top right, level with the page title. */
+export function CropPicker({ logo = false }: { logo?: boolean }) {
   const { crop, setCrop, lang, t } = useSession();
   const list = useCommodities();
   const items = list.data ?? [];
-  useLogoInRow();                   // this row carries the logo at its right end
+  useLogoInRow(logo);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
       <View style={{ flex: 1 }} accessibilityLabel={t("crop")}>
@@ -31,7 +33,7 @@ export function CropPicker() {
           </ScrollView>
         ) : null}
       </View>
-      <Logo />
+      {logo ? <Logo /> : null}
     </View>
   );
 }

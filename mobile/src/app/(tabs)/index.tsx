@@ -22,7 +22,7 @@ export default function Home() {
   if (!guest && data.data?.me && (data.data.me as Me).profile_complete === false) return <Redirect href="/profile" />;
   return (
     <Screen>
-      <CropPicker />
+      <CropPicker logo />
       {data.loading && !data.data ? <Loading /> : data.error || !data.data ? <ErrorBox onRetry={data.reload} error={data.error} /> : (
         data.data.me.subscriptions.length === 0 ? (
           <Card>

@@ -33,9 +33,9 @@ export function Logo({ height = 48 }: { height?: number }) {
 
 /** A row that shows the logo itself (the crop chips) tells the screen, so the screen does not show a second one. */
 const LogoSlot = createContext<{ claim: () => () => void; inHeader: boolean }>({ claim: () => () => undefined, inHeader: false });
-export function useLogoInRow() {
+export function useLogoInRow(active = true) {
   const { claim } = useContext(LogoSlot);
-  useLayoutEffect(() => claim(), [claim]);
+  useLayoutEffect(() => (active ? claim() : undefined), [claim, active]);
 }
 const useHeaderLogo = () => useContext(LogoSlot).inHeader;
 /** The colour of the current tab (see lib/theme.ts). */

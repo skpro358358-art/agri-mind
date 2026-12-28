@@ -84,7 +84,7 @@ export default function MarketDetail() {
   return (
     <Screen>
       <Stack.Screen options={{ title: p ? marketName(p.market, lang) : other.data ? marketName(other.data, lang) : "" }} />
-      <CropPicker />
+      <CropPicker logo />
       <FollowButton mid={mid} />
       <Card>
         <H2>{t("priceHistory")}</H2>
