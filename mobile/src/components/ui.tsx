@@ -1,7 +1,7 @@
 import { router, usePathname } from "expo-router";
 // Large, high-contrast building blocks. Minimum touch target 56 px, body text 18 px.
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { DEMO } from "@/lib/api";
@@ -16,6 +16,9 @@ export const C = {
 };
 export const DIR_COLOR: Record<string, string> = { UP: C.up, DOWN: C.down, STABLE: C.stable };
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const LOGO = require("../../assets/logo.png");
+
 const Accent = createContext<string>(C.green);
 /** The colour of the current tab (see lib/theme.ts). */
 export const useAccent = () => useContext(Accent);
@@ -25,6 +28,10 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
   const accent = accentFor(usePathname() ?? "/");
   const body = (
     <>
+      <Pressable onPress={() => router.navigate("/")} accessibilityRole="link" accessibilityLabel={`${t("appName")} – ${t("home")}`}
+        style={{ alignSelf: "flex-start" }}>
+        <Image source={LOGO} style={{ width: 135, height: 60 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+      </Pressable>
       {DEMO ? <Banner tone="sample" text={t("demoMode")} /> : null}
       {children}
     </>

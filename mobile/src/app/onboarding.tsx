@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { TextInput, View } from "react-native";
 
-import { BigButton, C, Card, Chip, ErrorBox, H1, H2, Loading, P, Screen, useAsync } from "@/components/ui";
+import { BigButton, C, Card, Chip, ErrorBox, H2, Loading, P, Screen, useAsync } from "@/components/ui";
 import { api, LOGIN_ENABLED } from "@/lib/api";
 import { LANGS, type Key } from "@/lib/i18n";
 import { marketName, useSession } from "@/lib/session";
@@ -25,7 +25,6 @@ export default function Onboarding() {
 
   return (
     <Screen>
-      <H1>{t("appName")}</H1>
       {step === 0 && (
         <Card>
           <H2>{t("chooseLanguage")}</H2>

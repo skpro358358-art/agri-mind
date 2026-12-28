@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 
-import { Banner, BigButton, C, Card, H1, P, Screen } from "@/components/ui";
+import { Banner, BigButton, C, Card, P, Screen } from "@/components/ui";
 import { api, type AuthResult, CONSENT_VERSION } from "@/lib/api";
 import { HttpError } from "@/lib/cache";
 import { useSession } from "@/lib/session";
@@ -86,7 +86,6 @@ export default function Login() {
 
   return (
     <Screen>
-      <H1>{t("appName")}</H1>
       <Card>
         <View style={{ flexDirection: "row", gap: 6, padding: 4, borderRadius: 12, backgroundColor: C.greenSoft }} accessibilityRole="tablist">
           {tab("signup", t("createAccount"))}

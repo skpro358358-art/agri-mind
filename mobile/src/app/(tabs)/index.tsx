@@ -3,7 +3,7 @@ import { Redirect, router } from "expo-router";
 
 import { CropPicker } from "@/components/CropPicker";
 import { MarketCard } from "@/components/MarketCard";
-import { BigButton, Card, ErrorBox, H1, Loading, P, Screen, useAsync } from "@/components/ui";
+import { BigButton, Card, ErrorBox, Loading, P, Screen, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
 import { uniqueMarkets } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -22,7 +22,6 @@ export default function Home() {
   if (!guest && data.data?.me && (data.data.me as Me).profile_complete === false) return <Redirect href="/profile" />;
   return (
     <Screen>
-      <H1>{t("appName")}</H1>
       <CropPicker />
       {data.loading && !data.data ? <Loading /> : data.error || !data.data ? <ErrorBox onRetry={data.reload} error={data.error} /> : (
         data.data.me.subscriptions.length === 0 ? (

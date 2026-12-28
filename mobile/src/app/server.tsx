@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { TextInput } from "react-native";
 
-import { Banner, BigButton, C, Card, H1, H2, P, Screen } from "@/components/ui";
+import { Banner, BigButton, C, Card, H2, P, Screen } from "@/components/ui";
 import { checkServer, normalizeServerUrl } from "@/lib/server";
 import { useSession } from "@/lib/session";
 
@@ -33,7 +33,6 @@ export default function Server() {
 
   return (
     <Screen>
-      <H1>{t("appName")}</H1>
       <Card>
         <H2>{t("serverTitle")}</H2>
         <P muted>{t("serverHelp")}</P>
