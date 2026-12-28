@@ -5,6 +5,8 @@ import { Text, useWindowDimensions, View } from "react-native";
 
 import { FanChart, PriceChart } from "@/components/charts";
 import { VarietyCard } from "@/components/Varieties";
+import { cropName, CropPicker, useCommodities } from "@/components/CropPicker";
+import { HttpError } from "@/lib/cache";
 import { Banner, BigButton, C, Card, Chip, DIR_COLOR, ErrorBox, H2, Loading, P, Screen, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
 import { bandsInUnit, dayMonth, DIRECTION_ARROW, pointsInUnit, toggleSubscription, type Unit } from "@/lib/format";
@@ -64,21 +66,37 @@ export default function MarketDetail() {
   const { width } = useWindowDimensions();
   const chartW = Math.min(width, 720) - 64;
   const [range, setRange] = useState<Range>("1M");
+  const comms = useCommodities();
   const prices = useAsync(() => api.prices(mid, range, crop), [mid, range, crop]);
   const fc = useAsync(() => api.forecast(mid, lang, crop), [mid, lang, crop]);
   const p = prices.data?.data;
   const f = fc.data?.data;
+  const missing = prices.error instanceof HttpError && prices.error.status === 404;
+  // the market's name from another crop when this crop is not reported here
+  const other = useAsync(async () => {
+    if (!missing) return null;
+    for (const c of ["onion", "tomato", "potato", "garlic"].filter((c) => c !== crop)) {
+      try { return (await api.prices(mid, "1M", c)).data.market; } catch { /* next crop */ }
+    }
+    return null;
+  }, [missing, mid, crop]);
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: p ? marketName(p.market, lang) : "" }} />
+      <Stack.Screen options={{ title: p ? marketName(p.market, lang) : other.data ? marketName(other.data, lang) : "" }} />
+      <CropPicker />
       <FollowButton mid={mid} />
       <Card>
         <H2>{t("priceHistory")}</H2>
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
           {RANGES.map((r) => <Chip key={r} label={t(`range_${r}` as Key)} selected={range === r} onPress={() => setRange(r)} />)}
         </View>
-        {prices.loading && !p ? <Loading /> : prices.error || !p ? <ErrorBox onRetry={prices.reload} error={prices.error} /> : (
+        {prices.loading && !p ? <Loading /> : missing ? (
+          <>
+            <P>{t("noCropHere", { crop: cropName(comms.data?.find((c) => c.code === crop), crop, lang) })}</P>
+            <P muted>{t("noCropHereHint")}</P>
+          </>
+        ) : prices.error || !p ? <ErrorBox onRetry={prices.reload} error={prices.error} /> : (
           <>
             {prices.data?.offline ? <Banner text={t("offline", { time: new Date(prices.data.savedAt).toLocaleString() })} /> : null}
             <PriceChart points={pointsInUnit(p.points, unit as Unit)} width={chartW} label={`${t("priceHistory")} (${per})`} lang={lang} />

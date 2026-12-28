@@ -3,17 +3,35 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { api } from "@/lib/api";
+import { HttpError } from "@/lib/cache";
 import { changePct, dayMonth, DIRECTION_ARROW, pct } from "@/lib/format";
 import { SPEECH_LOCALE, type Key, type Lang } from "@/lib/i18n";
 import { marketName, useSession } from "@/lib/session";
 import type { Forecast, Prices } from "@/lib/types";
+import { cropName, useCommodities } from "./CropPicker";
 import { Banner, C, Card, DIR_COLOR, ErrorBox, Loading, P, useAsync } from "./ui";
 
 export function useMarketData(id: number) {
   const { lang, crop } = useSession();
   return useAsync(async () => {
-    const [p, f] = await Promise.all([api.prices(id, "1M", crop), api.forecast(id, lang, crop)]);
-    return { prices: p.data, forecast: f.data, offline: p.offline || f.offline, savedAt: Math.min(p.savedAt, f.savedAt) };
+    try {
+      const [p, f] = await Promise.all([api.prices(id, "1M", crop), api.forecast(id, lang, crop)]);
+      return { prices: p.data, forecast: f.data, offline: p.offline || f.offline, savedAt: Math.min(p.savedAt, f.savedAt),
+               missing: null };
+    } catch (e) {
+      // 404: this market does not trade (or report) this crop. Say so, with the market's name from another crop.
+      if (!(e instanceof HttpError && e.status === 404)) throw e;
+      let name: Prices["market"] | null = null;
+      for (const c of ["onion", "tomato", "potato", "garlic"].filter((c) => c !== crop)) {
+        try {
+          name = (await api.prices(id, "1M", c)).data.market;
+          break;
+        } catch {
+          /* try the next crop */
+        }
+      }
+      return { prices: null, forecast: null, offline: false, savedAt: Date.now(), missing: name ?? { id, name: `#${id}`, names: {} } };
+    }
   }, [id, lang, crop]);
 }
 
@@ -31,10 +49,22 @@ export function briefText(prices: Prices, fc: Forecast | null, t: (k: Key, v?: R
 }
 
 export function MarketCard({ id, alertText }: { id: number; alertText?: string }) {
-  const { t, lang, price, per } = useSession();
+  const { t, lang, price, per, crop } = useSession();
+  const comms = useCommodities();
+  const cropLabel = cropName(comms.data?.find((c) => c.code === crop), crop, lang);
   const { data, loading, error, reload } = useMarketData(id);
   if (loading && !data) return <Card><Loading /></Card>;
-  if (error || !data) return <ErrorBox onRetry={reload} />;
+  if (error || !data) return <ErrorBox onRetry={reload} error={error} />;
+  if (data.missing || !data.prices) {
+    const m = data.missing!;
+    return (
+      <Card onPress={() => router.push("/markets")}>
+        <Text style={st.title}>{marketName(m, lang)}</Text>
+        <P>{t("noCropHere", { crop: cropLabel })}</P>
+        <P muted>{t("noCropHereHint")}</P>
+      </Card>
+    );
+  }
   const { prices, forecast, offline, savedAt } = data;
   const pts = prices.points.filter((p) => p.modal != null);
   const last = pts.at(-1);
