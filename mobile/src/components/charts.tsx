@@ -10,7 +10,8 @@ import { C } from "./ui";
 const FRAME = (width: number, height = 200): Frame => ({ width, height, pad: { left: 56, right: 12, top: 12, bottom: 24 } });
 
 /** Modal price line + arrivals bars underneath. Missing days are gaps, never interpolated. */
-export function PriceChart({ points, width, label, lang }: { points: PricePoint[]; width: number; label: string; lang: Lang }) {
+export function PriceChart({ points, width, label, lang, color = C.green }: { points: PricePoint[]; width: number; label: string; lang: Lang;
+  color?: string }) {
   if (!points.length) return null;
   const f = FRAME(width);
   const pts: Pt[] = points.map((p) => ({ t: toMs(p.date), y: p.modal }));
@@ -26,10 +27,10 @@ export function PriceChart({ points, width, label, lang }: { points: PricePoint[
           <SvgText key={v} x={f.pad.left - 6} y={s.y(v) + 5} fontSize={12} fill={C.muted} textAnchor="end">₹{indianGroup(v)}</SvgText>
         ))}
         {s.ticks.map((v) => <Line key={"g" + v} x1={f.pad.left} x2={f.width - f.pad.right} y1={s.y(v)} y2={s.y(v)} stroke={C.line} />)}
-        <Path d={linePath(pts, s)} stroke={C.green} strokeWidth={3} fill="none" />
+        <Path d={linePath(pts, s)} stroke={color} strokeWidth={3} fill="none" />
         {/* few days of history (new markets): a dot per day so a single price is still visible */}
         {points.length <= 3 ? pts.map((p, i) => p.y == null ? null : (
-          <Circle key={"d" + i} cx={tMax === tMin ? (f.pad.left + f.width - f.pad.right) / 2 : s.x(p.t)} cy={s.y(p.y)} r={6} fill={C.green} />
+          <Circle key={"d" + i} cx={tMax === tMin ? (f.pad.left + f.width - f.pad.right) / 2 : s.x(p.t)} cy={s.y(p.y)} r={6} fill={color} />
         )) : null}
         {points.length === 1 && pts[0].y != null ? (
           <SvgText x={(f.pad.left + f.width - f.pad.right) / 2} y={s.y(pts[0].y) - 12} fontSize={15} fontWeight="700"

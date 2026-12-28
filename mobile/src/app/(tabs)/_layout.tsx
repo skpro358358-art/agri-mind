@@ -18,6 +18,7 @@ export default function TabLayout() {
     <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: C.green, tabBarLabelStyle: { fontSize: 12, fontWeight: "700" },
                            tabBarStyle: { height: 64, paddingBottom: 8 } }}>
       <Tabs.Screen name="index" options={{ title: t("home"), tabBarIcon: icon("home") }} />
+      <Tabs.Screen name="dashboard" options={{ title: t("dashTab"), tabBarIcon: icon("pie-chart") }} />
       <Tabs.Screen name="markets" options={{ title: t("markets"), tabBarIcon: icon("line-chart") }} />
       <Tabs.Screen name="advisor" options={{ title: t("advisorTab"), tabBarIcon: icon("balance-scale") }} />
       <Tabs.Screen name="dubai" options={{ title: t("dubaiTab"), tabBarIcon: icon("plane") }} />
