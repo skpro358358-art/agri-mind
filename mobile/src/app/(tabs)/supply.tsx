@@ -7,6 +7,8 @@ import { CropPicker } from "@/components/CropPicker";
 import { BalanceView, BufferView, DistrictsView, EwayView, SatelliteView, StorageView, WeatherView } from "@/components/SupplyViews";
 import { C, Card, Chip, ErrorBox, H1, H2, Loading, P, Screen, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
+import { cropColor } from "@/lib/colors";
+import { tint } from "@/lib/theme";
 import { HttpError } from "@/lib/cache";
 import { dayMonth, pct } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -94,7 +96,8 @@ export default function Supply() {
 }
 
 function History({ d }: { d: CropSupply }) {
-  const { t } = useSession();
+  const { t, crop } = useSession();
+  const cc = cropColor(crop);
   // newest estimate of each crop year
   const byYear = new Map<string, CropSupply["history"][number]>();
   for (const h of d.history) byYear.set(h.crop_year, h);
@@ -109,7 +112,7 @@ function History({ d }: { d: CropSupply }) {
           <Text style={s.histYear}>{r.crop_year}</Text>
           <View style={{ flex: 1, height: 18, backgroundColor: C.line, borderRadius: 4 }}>
             <View style={{ width: `${(100 * (r.production_lakh_t ?? 0)) / max}%`, height: 18, borderRadius: 4,
-                           backgroundColor: r.release === "final" ? C.green : "#9BC5A8" }} />
+                           backgroundColor: r.release === "final" ? cc : tint(cc, 0.45) }} />
           </View>
           <Text style={s.histVal}>{fmt(r.production_lakh_t)}</Text>
         </View>

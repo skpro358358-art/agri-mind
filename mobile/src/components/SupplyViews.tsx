@@ -3,7 +3,7 @@
 import { Linking, StyleSheet, Text, View } from "react-native";
 
 import { StatePicker } from "@/components/StatePicker";
-import { C, Card, ErrorBox, H2, Loading, P, useAsync } from "@/components/ui";
+import { C, Card, ErrorBox, H2, Loading, P, useAccent, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
 import { HttpError } from "@/lib/cache";
 import { dayMonth, pct } from "@/lib/format";
@@ -123,6 +123,7 @@ const crore = (v: number | null | undefined) =>
 
 export function EwayView() {
   const { t, lang } = useSession();
+  const accent = useAccent();
   const [state, setState] = useState("MH");
   const r = useAsync(() => api.eway(state).then((x) => x.data), [state]);
   const none = r.error instanceof HttpError && r.error.status === 404;
@@ -162,7 +163,7 @@ export function EwayView() {
               <View key={m.month} style={s.histRow}>
                 <Text style={s.histYear}>{monthYear(m.month, lang)}</Text>
                 <View style={{ flex: 1, height: 16, backgroundColor: C.line, borderRadius: 4 }}>
-                  <View style={{ width: `${(100 * (m.outgoing?.value_rs_cr ?? 0)) / max}%`, height: 16, borderRadius: 4, backgroundColor: C.green }} />
+                  <View style={{ width: `${(100 * (m.outgoing?.value_rs_cr ?? 0)) / max}%`, height: 16, borderRadius: 4, backgroundColor: accent }} />
                 </View>
                 <Text style={s.histVal}>{crore(m.outgoing?.value_rs_cr)}</Text>
               </View>

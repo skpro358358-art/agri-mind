@@ -5,6 +5,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { CropPicker } from "@/components/CropPicker";
 import { Banner, C, Card, ErrorBox, H1, H2, Loading, P, Screen, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
+import { cropColor } from "@/lib/colors";
+import { tint } from "@/lib/theme";
 import { monthYear, pct, qty, usd } from "@/lib/format";
 import type { Key } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
@@ -55,7 +57,7 @@ export default function Exports() {
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={s.name}>{x.name}</Text>
                     <Text style={s.big}>{t("tonnes", { n: qty(x.qty_t) })} · {usd(x.value_usd)}</Text>
-                    <View style={s.track}><View style={[s.bar, { width: `${(100 * x.share_value_pct) / maxShare}%` }]} /></View>
+                    <View style={[s.track, { backgroundColor: tint(cropColor(crop), 0.15) }]}><View style={[s.bar, { width: `${(100 * x.share_value_pct) / maxShare}%`, backgroundColor: cropColor(crop) }]} /></View>
                     <Text style={s.muted}>{t("shareOfExports", { n: x.share_qty_pct })}</Text>
                     {x.unit_value_usd_t ? (
                       <Text style={s.muted}>

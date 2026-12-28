@@ -4,12 +4,15 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { Banner, C, Card, ErrorBox, H1, H2, Loading, P, Screen, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
+import { cropColor } from "@/lib/colors";
+import { tint } from "@/lib/theme";
 import { monthYear, qty, usd } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
 export default function ExportCountry() {
   const { iso3, name } = useLocalSearchParams<{ iso3: string; name?: string }>();
   const { t, lang, crop } = useSession();
+  const cc = cropColor(crop);
   const d = useAsync(() => api.exportCountry(crop, String(iso3)).then((r) => r.data), [crop, iso3]);
   const rows = d.data?.monthly.slice(-24) ?? [];
   const max = Math.max(1, ...rows.map((r) => r.qty_t), ...(d.data?.forecast.map((f) => f.p90_t) ?? []));
@@ -25,7 +28,7 @@ export default function ExportCountry() {
             {rows.length === 0 ? <P>{t("noTradeData")}</P> : rows.map((r) => (
               <View key={r.month} style={s.line} accessible accessibilityLabel={`${monthYear(r.month, lang)} ${qty(r.qty_t)}`}>
                 <Text style={s.month}>{monthYear(r.month, lang)}</Text>
-                <View style={s.track}><View style={[s.bar, { width: `${(100 * r.qty_t) / max}%` }]} /></View>
+                <View style={[s.track, { backgroundColor: tint(cc, 0.15) }]}><View style={[s.bar, { width: `${(100 * r.qty_t) / max}%`, backgroundColor: cc }]} /></View>
                 <Text style={s.val}>{qty(r.qty_t)}</Text>
               </View>
             ))}
@@ -37,8 +40,8 @@ export default function ExportCountry() {
               <View key={f.month} style={s.line}>
                 <Text style={s.month}>{monthYear(f.month, lang)}</Text>
                 <View style={s.track}>
-                  <View style={[s.band, { left: `${(100 * f.p10_t) / max}%`, width: `${(100 * (f.p90_t - f.p10_t)) / max}%` }]} />
-                  <View style={[s.tick, { left: `${(100 * f.p50_t) / max}%` }]} />
+                  <View style={[s.band, { backgroundColor: tint(cc, 0.35), left: `${(100 * f.p10_t) / max}%`, width: `${(100 * (f.p90_t - f.p10_t)) / max}%` }]} />
+                  <View style={[s.tick, { backgroundColor: cc, left: `${(100 * f.p50_t) / max}%` }]} />
                 </View>
                 <Text style={s.val}>{qty(f.p50_t)}</Text>
               </View>
