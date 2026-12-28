@@ -6,7 +6,7 @@ import { marketName, useSession } from "@/lib/session";
 import type { Commodity } from "@/lib/types";
 import { cropColor } from "@/lib/colors";
 
-import { Chip, useAsync } from "./ui";
+import { Chip, Logo, useAsync, useLogoInRow } from "./ui";
 
 export function useCommodities() {
   return useAsync(() => api.commodities().then((r) => r.data), []);
@@ -19,14 +19,19 @@ export function CropPicker() {
   const { crop, setCrop, lang, t } = useSession();
   const list = useCommodities();
   const items = list.data ?? [];
-  if (items.length < 2) return null;
+  useLogoInRow();                   // this row carries the logo at its right end
   return (
-    <View accessibilityLabel={t("crop")}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-        {items.map((c) => (
-          <Chip key={c.code} label={marketName(c, lang)} selected={crop === c.code} onPress={() => setCrop(c.code)} color={cropColor(c.code)} />
-        ))}
-      </ScrollView>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View style={{ flex: 1 }} accessibilityLabel={t("crop")}>
+        {items.length >= 2 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+            {items.map((c) => (
+              <Chip key={c.code} label={marketName(c, lang)} selected={crop === c.code} onPress={() => setCrop(c.code)} color={cropColor(c.code)} />
+            ))}
+          </ScrollView>
+        ) : null}
+      </View>
+      <Logo />
     </View>
   );
 }

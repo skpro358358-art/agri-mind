@@ -1,6 +1,6 @@
 import { router, usePathname } from "expo-router";
 // Large, high-contrast building blocks. Minimum touch target 56 px, body text 18 px.
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -20,36 +20,60 @@ export const DIR_COLOR: Record<string, string> = { UP: C.up, DOWN: C.down, STABL
 const LOGO = require("../../assets/logo.png");
 
 const Accent = createContext<string>(C.green);
+
+/** The logo, at the right. Tapping it goes Home. */
+export function Logo({ height = 48 }: { height?: number }) {
+  const { t } = useSession();
+  return (
+    <Pressable onPress={() => router.navigate("/")} accessibilityRole="link" accessibilityLabel={`${t("appName")} – ${t("home")}`}>
+      <Image source={LOGO} style={{ width: Math.round(height * 2.245), height }} resizeMode="contain" accessibilityIgnoresInvertColors />
+    </Pressable>
+  );
+}
+
+/** A row that shows the logo itself (the crop chips) tells the screen, so the screen does not show a second one. */
+const LogoSlot = createContext<{ claim: () => () => void; inHeader: boolean }>({ claim: () => () => undefined, inHeader: false });
+export function useLogoInRow() {
+  const { claim } = useContext(LogoSlot);
+  useLayoutEffect(() => claim(), [claim]);
+}
+const useHeaderLogo = () => useContext(LogoSlot).inHeader;
 /** The colour of the current tab (see lib/theme.ts). */
 export const useAccent = () => useContext(Accent);
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   const { t } = useSession();
   const accent = accentFor(usePathname() ?? "/");
+  const [rows, setRows] = useState(0);
+  const claim = useCallback(() => {
+    setRows((n) => n + 1);
+    return () => setRows((n) => n - 1);
+  }, []);
+  const inHeader = rows === 0;
   const body = (
     <>
-      <Pressable onPress={() => router.navigate("/")} accessibilityRole="link" accessibilityLabel={`${t("appName")} – ${t("home")}`}
-        style={{ alignSelf: "flex-start" }}>
-        <Image source={LOGO} style={{ width: 135, height: 60 }} resizeMode="contain" accessibilityIgnoresInvertColors />
-      </Pressable>
+      {inHeader ? <View style={s.headerLogo}><Logo /></View> : null}
       {DEMO ? <Banner tone="sample" text={t("demoMode")} /> : null}
       {children}
     </>
   );
   return (
+    <LogoSlot.Provider value={{ claim, inHeader }}>
     <Accent.Provider value={accent}>
       <SafeAreaView style={[s.screen, { backgroundColor: tint(accent, 0.06) }]} edges={["top", "left", "right"]}>
         <View style={{ height: 6, backgroundColor: accent }} />
         {scroll ? <ScrollView contentContainerStyle={s.scroll}>{body}</ScrollView> : <View style={s.scroll}>{body}</View>}
       </SafeAreaView>
     </Accent.Provider>
+    </LogoSlot.Provider>
   );
 }
 
 export function H1({ children }: { children: ReactNode }) {
   const a = useAccent();
+  const logo = useHeaderLogo();     // the logo sits at the top right: keep the title clear of it
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 6, paddingRight: logo ? 120 : 0, minHeight: logo ? 48 : undefined }}>
       <Text style={[s.h1, { color: a }]} accessibilityRole="header">{children}</Text>
       <View style={{ height: 4, width: 64, borderRadius: 2, backgroundColor: a }} />
     </View>
@@ -146,6 +170,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
 }
 
 const s = StyleSheet.create({
+  headerLogo: { position: "absolute", top: 12, right: 16, zIndex: 2 },
   screen: { flex: 1, backgroundColor: C.bg },
   scroll: { padding: 16, gap: 14, paddingBottom: 40 },
   h1: { fontSize: 28, fontWeight: "800", color: C.ink },
