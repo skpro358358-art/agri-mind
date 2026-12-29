@@ -29,7 +29,7 @@ export default function TabLayout() {
       <Tabs.Screen name="dashboard" options={tab("dashboard", t("dashTab"), "pie-chart")} />
       <Tabs.Screen name="markets" options={tab("markets", t("markets"), "line-chart")} />
       <Tabs.Screen name="advisor" options={tab("advisor", t("advisorTab"), "balance-scale")} />
-      <Tabs.Screen name="dubai" options={tab("dubai", t("dubaiTab"), "plane")} />
+      <Tabs.Screen name="global" options={tab("global", t("globalTab"), "plane")} />
       <Tabs.Screen name="supply" options={tab("supply", t("supplyTab"), "leaf")} />
       <Tabs.Screen name="exports" options={tab("exports", t("exportsTab"), "globe", { href: exporter ? undefined : null })} />
       <Tabs.Screen name="alerts" options={tab("alerts", t("alerts"), "bell", { href: LOGIN_ENABLED ? undefined : null })} />

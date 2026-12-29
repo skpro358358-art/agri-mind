@@ -16,6 +16,8 @@ from app.connectors.http import PoliteClient
 
 PREVIEW_URL = "https://comtradeapi.un.org/public/v1/preview/C/M/HS"
 DATA_URL = "https://comtradeapi.un.org/data/v1/get/C/M/HS"
+PREVIEW_URL_ANNUAL = "https://comtradeapi.un.org/public/v1/preview/C/A/HS"
+DATA_URL_ANNUAL = "https://comtradeapi.un.org/data/v1/get/C/A/HS"
 INDIA = 699
 
 
@@ -40,6 +42,32 @@ def parse(payload: dict) -> list[TradeRecord]:
             flow="EXPORT" if r["flowCode"] == "X" else "IMPORT",
             qty_kg=r.get("netWgt") if r.get("netWgt") is not None else r.get("qty"),
             value_usd=r.get("primaryValue"),
+        ))
+    return out
+
+
+@dataclass
+class AnnualRecord:
+    year: int
+    reporter_code: int
+    partner_code: int
+    hs_code: str
+    flow: str              # EXPORT | IMPORT
+    qty_kg: float | None
+    value_usd: float | None
+
+
+def parse_annual(payload: dict) -> list[AnnualRecord]:
+    """Yearly rows. Only the plain totals (no customs-procedure, transport-mode or second-partner split) are kept,
+    so a reporter-partner pair is never counted twice."""
+    out = []
+    for r in payload.get("data", []):
+        if (r.get("partner2Code") or 0) != 0 or (r.get("motCode") or 0) != 0 or r.get("customsCode", "C00") != "C00":
+            continue
+        out.append(AnnualRecord(
+            year=int(str(r["period"])[:4]), reporter_code=int(r["reporterCode"]), partner_code=int(r["partnerCode"]),
+            hs_code=str(r["cmdCode"]), flow="EXPORT" if r["flowCode"] == "X" else "IMPORT",
+            qty_kg=r.get("netWgt") if r.get("netWgt") is not None else r.get("qty"), value_usd=r.get("primaryValue"),
         ))
     return out
 
@@ -71,3 +99,19 @@ class ComtradeConnector:
         if self.api_key:
             url, params["subscription-key"] = DATA_URL, self.api_key
         return parse(self.client.get(url, params=params).json())
+
+    def annual(self, year: int, hs_code: str = "070310", flow: str = "X", reporters: list[int] | None = None,
+               partners: list[int] | None = (0,)) -> list[AnnualRecord]:
+        """Yearly trade. Default: every reporting country's exports to the World (one row each).
+        partners=None returns every buyer of the given reporters (keep to ~3 reporters per call: 500-row cap).
+        Verified 2026-12-29: period=2025, partnerCode=0 -> 99 reporters (Netherlands 1.95 Mt, India 1.50 Mt,
+        China 1.35 Mt); reporterCode=528,156,699 with no partnerCode -> 272 rows."""
+        params = {"period": str(year), "cmdCode": hs_code, "flowCode": flow}
+        if reporters:
+            params["reporterCode"] = ",".join(map(str, reporters))
+        if partners is not None:
+            params["partnerCode"] = ",".join(map(str, partners))
+        url = PREVIEW_URL_ANNUAL
+        if self.api_key:
+            url, params["subscription-key"] = DATA_URL_ANNUAL, self.api_key
+        return parse_annual(self.client.get(url, params=params).json())

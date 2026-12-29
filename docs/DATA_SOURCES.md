@@ -30,6 +30,7 @@ start of each phase** because government portals change often.
 | Source | What | Access | Phase |
 |---|---|---|---|
 | UN Comtrade (HS 070310 onions & shallots, etc.) | Monthly partner-wise qty/value | API (free tier, rate-limited) | P2 |
+| UN Comtrade, yearly (HS 070310) | Every reporting country's exports to the World, and buyers of the top 15 exporters (Global tab, `ext.trade_annual`). Country names from `data/seed/comtrade_areas.csv` | Public preview API, no key; weekly refresh of the two latest years | P6 |
 | APEDA AgriExchange | India export by country/product | WEB | P2 |
 | DGCI&S | Official monthly trade | FILE (some paid) | P6 |
 | ITC Trade Map | Competitor exporters (China, Egypt, Pakistan, Netherlands…) | Paid, or manual export | P6 |

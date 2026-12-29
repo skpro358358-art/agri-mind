@@ -16,7 +16,7 @@ def test_schedule_order_and_due():
     js = J.schedule(now) + J.crop_jobs(["onion", "tomato"], now)
     names = [j.name for j in J.due(js, now, {})]
     # 21 Dec 2026 is a Monday: the weekly backtests are spread one crop a day from Sunday, so Monday is tomato's
-    assert names == ["backtest:tomato", "comtrade-missing", "world-production", "comtrade-extra", "eway", "sarimax:tomato",
+    assert names == ["backtest:tomato", "comtrade-missing", "world-production", "world-exporters", "comtrade-extra", "eway", "sarimax:tomato",
                      "satellite", "exports", "fx", "geocode",
                      "weather-forecast", "weather-archive", "features:onion", "features:tomato", "score",
                      "forecast:onion", "forecast:tomato"]
@@ -58,7 +58,7 @@ def test_migrate_fresh_and_baseline():
                 c.execute(f.read_text())
             c.commit()
             r = M.migrate(c, d, baseline=[f.name for f in M.files(d)[:4]])
-            assert r["ran"] == ["005_phase6.sql", "006_forecast_scores.sql", "007_user_profile.sql", "008_email_login.sql", "009_forecast_probs_history.sql", "010_trade_world.sql", "011_eway_bills.sql", "012_satellite.sql", "013_seed_state.sql", "014_s1_water.sql", "015_source_reliability.sql", "016_gov_buffer.sql", "017_district_crop_stats.sql", "018_input_tests.sql", "019_supply_accounts.sql"] and r["pending"] == []
+            assert r["ran"] == ["005_phase6.sql", "006_forecast_scores.sql", "007_user_profile.sql", "008_email_login.sql", "009_forecast_probs_history.sql", "010_trade_world.sql", "011_eway_bills.sql", "012_satellite.sql", "013_seed_state.sql", "014_s1_water.sql", "015_source_reliability.sql", "016_gov_buffer.sql", "017_district_crop_stats.sql", "018_input_tests.sql", "019_supply_accounts.sql", "020_trade_annual.sql"] and r["pending"] == []
             cur = c.execute("SELECT count(*) FROM information_schema.columns WHERE table_name='alert_events' AND column_name='commodity_id'")
             assert cur.fetchone()[0] == 1
     finally:

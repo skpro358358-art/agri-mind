@@ -18,7 +18,7 @@ from pathlib import Path
 from app.jobs import IST, Job, crop_jobs, schedule
 
 SKIP = {"alerts", "plan"}                    # need user accounts / SMS
-FIRST = ["msamb-daily", "india-daily", "weather-forecast", "weather-archive", "comtrade", "comtrade-missing", "comtrade-extra", "world-production", "fx", "geocode", "eway", "satellite", "exports", "score"]
+FIRST = ["msamb-daily", "india-daily", "weather-forecast", "weather-archive", "comtrade", "comtrade-missing", "comtrade-extra", "world-production", "world-exporters", "fx", "geocode", "eway", "satellite", "exports", "score"]
 
 
 def todays_jobs(now: datetime, crops: list[str]) -> list[Job]:

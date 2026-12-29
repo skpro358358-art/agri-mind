@@ -3,6 +3,7 @@
   python -m app.pipeline.world production        # FAOSTAT onion production, last 8 years
   python -m app.pipeline.world fx                # USD/INR and USD/AED, last 120 days (fills gaps, idempotent)
   python -m app.pipeline.world geocode [--limit 120]   # coordinates for main yards that have none
+  python -m app.pipeline.world exporters         # world's top onion exporters by year (UN Comtrade, yearly)
 """
 from __future__ import annotations
 
@@ -28,6 +29,52 @@ def load_production(conn, rows) -> int:
                         [(r.item_code, r.area, r.area_m49, r.year, r.production_t, r.flag) for r in rows])
     conn.commit()
     return len(rows)
+
+
+TOP_EXPORTERS = 15          # countries whose buyers are fetched each year
+EXPORTER_YEARS = 5          # first run: the last five complete years
+
+
+def fetch_exporters(connector, year: int, hs_code: str = "070310", top_n: int = TOP_EXPORTERS) -> list:
+    """Every reporting country's exports to the World for one year, then the buyers of the largest exporters."""
+    world = connector.annual(year, hs_code)
+    top = [r.reporter_code for r in sorted((r for r in world if r.partner_code == 0), key=lambda r: -(r.qty_kg or 0))
+           if r.qty_kg][:top_n]
+    rows = {(r.reporter_code, r.partner_code): r for r in world}
+    for i in range(0, len(top), 3):                         # 3 exporters per call stays under the 500-row cap
+        for r in connector.annual(year, hs_code, reporters=top[i:i + 3], partners=None):
+            rows.setdefault((r.reporter_code, r.partner_code), r)
+    return list(rows.values())
+
+
+def load_exporters(conn, rows, year: int, hs_code: str = "070310", flow: str = "EXPORT") -> int:
+    """Full refresh of one year: Comtrade revises past years and late reporters arrive for months."""
+    if not rows:
+        return 0
+    with conn.cursor() as cur:
+        cur.execute("DELETE FROM ext.trade_annual WHERE hs_code=%s AND flow=%s AND year=%s", (hs_code, flow, year))
+        cur.executemany("""INSERT INTO ext.trade_annual (year, reporter_code, partner_code, hs_code, flow, qty_kg, value_usd)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s)
+                           ON CONFLICT (hs_code, flow, year, reporter_code, partner_code) DO UPDATE
+                             SET qty_kg=EXCLUDED.qty_kg, value_usd=EXCLUDED.value_usd, fetched_on=current_date""",
+                        [(r.year, r.reporter_code, r.partner_code, r.hs_code, r.flow, r.qty_kg, r.value_usd)
+                         for r in rows if r.flow == flow and r.year == year])
+    conn.commit()
+    return len(rows)
+
+
+def exporter_years(conn, today, hs_code: str = "070310") -> list[int]:
+    """Years to (re)fetch: all of the last five on the first run, else the two latest (still being reported).
+    Empty if fetched in the last 7 days."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT min(year), max(fetched_on) FROM ext.trade_annual WHERE hs_code=%s AND flow='EXPORT'", (hs_code,))
+        first, last = cur.fetchone()
+    if last and (today - last).days < 7:
+        return []
+    y = today.year - 1
+    if first is None or first > y - EXPORTER_YEARS + 1:
+        return list(range(y - EXPORTER_YEARS + 1, y + 1))
+    return [y - 1, y]
 
 
 def load_fx(conn, rates, source: str) -> int:
@@ -82,7 +129,7 @@ def geocode_markets(conn, client, limit: int = 120) -> dict:
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["production", "fx", "geocode"])
+    ap.add_argument("cmd", choices=["production", "fx", "geocode", "exporters"])
     ap.add_argument("--limit", type=int, default=120)
     a = ap.parse_args(argv)
     from app.core.config import get_settings
@@ -99,6 +146,17 @@ def main(argv=None):
                 return
             y = today_ist().year
             out = {"rows": load_production(conn, FaostatConnector().production(list(range(y - 9, y))))}
+        elif a.cmd == "exporters":
+            from app.connectors.comtrade import ComtradeConnector
+            ct = ComtradeConnector(api_key=get_settings().comtrade_api_key or None)
+            years, out = exporter_years(conn, today_ist()), {}
+            for y in years:
+                try:
+                    out[y] = load_exporters(conn, fetch_exporters(ct, y), y)
+                except Exception as e:  # noqa: BLE001 - one year failing must not stop the others
+                    out[y] = f"failed: {str(e)[:150]}"
+            if not years:
+                out = {"skipped": "fetched in the last 7 days"}
         elif a.cmd == "fx":
             from app.connectors.fx import FxConnector
             c = FxConnector()

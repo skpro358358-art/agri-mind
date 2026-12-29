@@ -3,6 +3,7 @@
   GET /v1/exports/onion/competitors   who supplies India's onion buyers (exporters' own reports, UN Comtrade),
                                       India's onion imports and dehydrated-onion exports
   GET /v1/world/onion                 world production by country (FAOSTAT)
+  GET /v1/world/onion/exporters       the world's top onion exporters, latest well-reported year (UN Comtrade)
   GET /v1/costs                       USD/INR and AED/INR (ECB reference), diesel prices, road freight rates
 
 Competitor shares count only exporters that report monthly to Comtrade (India, Pakistan, Egypt, Turkey,
@@ -105,6 +106,70 @@ def competitors(conn=Depends(get_conn)):
             "note": "Exporters' own monthly reports to UN Comtrade (mirror data). Buyers' totals here count only the "
                     "five exporters that report monthly.",
             "source": "UN Comtrade"}
+
+
+TOP_SHOWN = 10
+WELL_REPORTED = 0.8   # a year is shown once at least 80% as many countries have reported as in the best-covered year
+
+
+def comtrade_names() -> dict[int, tuple[str, str]]:
+    with open(SEED_DIR / "comtrade_areas.csv", encoding="utf-8") as f:
+        return {int(r["comtrade_code"]): (r["name"], r["iso3"]) for r in csv.DictReader(f)}
+
+
+@router.get("/world/onion/exporters")
+def world_exporters(year: int | None = None, conn=Depends(get_conn)):
+    """Top exporters for one year (default: the latest year most countries have reported)."""
+    with conn.cursor() as cur:
+        cur.execute("""SELECT year, reporter_code, partner_code, qty_kg / 1000.0, value_usd FROM ext.trade_annual
+                       WHERE hs_code='070310' AND flow='EXPORT' AND qty_kg > 0""")
+        rows = cur.fetchall()
+    if not rows:
+        raise HTTPException(404, "World exporter data not loaded yet")
+    names = comtrade_names()
+    world: dict[int, dict[int, tuple[float, float]]] = {}
+    buyers: dict[tuple[int, int], list[tuple[int, float]]] = {}
+    for y, rep, par, t, v in rows:
+        if par == 0:
+            world.setdefault(y, {})[rep] = (float(t), float(v or 0))
+        else:
+            buyers.setdefault((y, rep), []).append((par, float(t)))
+    best = max(len(x) for x in world.values())
+    complete = {y: len(x) >= WELL_REPORTED * best for y, x in world.items()}
+    latest_complete = max((y for y, ok in complete.items() if ok), default=max(world))
+    if year is None:
+        year = latest_complete
+    elif year not in world:
+        raise HTTPException(404, f"No exporter data for {year}")
+    cur_y, prev_y = world[year], world.get(year - 1, {})
+    total = sum(t for t, _ in cur_y.values())
+    ranked = sorted(cur_y.items(), key=lambda kv: -kv[1][0])
+
+    def name(code):
+        return names.get(code, (f"Area {code}", ""))
+
+    out = []
+    for i, (rep, (t, v)) in enumerate(ranked[:TOP_SHOWN]):
+        prev = prev_y.get(rep)
+        bl = sorted(buyers.get((year, rep), []), key=lambda b: -b[1])
+        out.append({"rank": i + 1, "code": rep, "name": name(rep)[0], "iso3": name(rep)[1], "tonnes": round(t),
+                    "value_usd": round(v), "usd_per_kg": round(v / (t * 1000), 3) if t and v else None,
+                    "share_pct": round(100 * t / total, 1) if total else None,
+                    "prev_tonnes": round(prev[0]) if prev else None,
+                    "change_pct": round(100 * (t - prev[0]) / prev[0], 1) if prev and prev[0] else None,
+                    "buyers_count": len(bl),
+                    "top_buyers": [{"name": name(p)[0], "iso3": name(p)[1], "tonnes": round(bt),
+                                    "share_pct": round(100 * bt / t, 1) if t else None} for p, bt in bl[:3]]})
+    india = next((i + 1 for i, (rep, _) in enumerate(ranked) if rep == 699), None)
+    # big exporters of the year before that have not reported this year yet (their figures arrive late)
+    prev_top = [rep for rep, _ in sorted(prev_y.items(), key=lambda kv: -kv[1][0])[:TOP_SHOWN] if rep not in cur_y]
+    return {"commodity": "onion", "hs_code": "070310", "year": year, "prev_year": year - 1,
+            "reporters": len(cur_y), "world_t": round(total), "india_rank": india, "exporters": out,
+            "not_reported": [name(r)[0] for r in prev_top],
+            "complete": complete[year], "latest_complete": latest_complete,
+            "years": [{"year": y, "reporters": len(world[y]), "complete": complete[y]} for y in sorted(world)],
+            "source": "UN Comtrade (exporters' own yearly reports)",
+            "note": "Fresh onion, HS 070310. Totals add up only the countries that reported for that year."}
 
 
 @router.get("/world/onion")

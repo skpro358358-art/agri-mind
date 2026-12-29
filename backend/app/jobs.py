@@ -55,6 +55,7 @@ def schedule(now: datetime) -> list[Job]:
         Job("fx", "05:10", ("app.pipeline.world", "fx")),                             # USD/INR, ECB reference
         Job("geocode", "05:12", ("app.pipeline.world", "geocode")),                   # coordinates for new markets
         Job("world-production", "03:10", ("app.pipeline.world", "production")),   # FAOSTAT; skips if fetched this week
+        Job("world-exporters", "03:15", ("app.pipeline.world", "exporters")),     # Comtrade yearly; skips if fetched this week
         Job("comtrade-extra", "03:20", ("app.pipeline.flows", "comtrade-extra")),     # competitors, imports: a few months a day
         Job("satellite", "03:35", ("app.pipeline.satellite",)),       # Sentinel-2 NDVI; skips without CDSE keys
         Job("eway", "03:30", ("app.pipeline.eway",)),        # small file; GSTN adds a month around the 10th

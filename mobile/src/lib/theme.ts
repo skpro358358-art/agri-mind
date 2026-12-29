@@ -5,7 +5,7 @@ export const TAB_COLOR = {
   dashboard: "#AD1457",  // Today: pink
   markets: "#1565C0",    // Markets: blue
   advisor: "#C43E00",    // Sell/Hold: orange
-  dubai: "#00796B",      // Dubai: teal
+  global: "#00796B",     // Global: teal
   supply: "#6B7A00",     // Supply: olive
   exports: "#5E35B1",    // Exports: violet
   alerts: "#A15C00",     // Alerts: amber

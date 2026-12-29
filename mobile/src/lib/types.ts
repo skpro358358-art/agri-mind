@@ -184,6 +184,16 @@ export interface CropSupply {
   sources: string[];
 }
 
+export interface WorldExporter {
+  rank: number; code: number; name: string; iso3: string; tonnes: number; value_usd: number; usd_per_kg: number | null;
+  share_pct: number | null; prev_tonnes: number | null; change_pct: number | null; buyers_count: number;
+  top_buyers: { name: string; iso3: string; tonnes: number; share_pct: number | null }[];
+}
+export interface WorldExporters {
+  year: number; prev_year: number; reporters: number; world_t: number; india_rank: number | null;
+  exporters: WorldExporter[]; not_reported: string[]; complete: boolean; latest_complete: number;
+  years: { year: number; reporters: number; complete: boolean }[]; source: string; note: string;
+}
 export interface DubaiBand { p10: number; p50: number; p90: number }
 export interface DubaiEstimate {
   month: string; kind: "estimate" | "estimate_month_to_date" | "forecast"; months_after_published: number;

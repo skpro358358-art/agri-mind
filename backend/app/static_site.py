@@ -151,6 +151,9 @@ def export(out: Path, conn, client: TestClient) -> dict:
     e.get("/v1/supply/onion/storage")
     e.get("/v1/exports/onion/competitors")                 # 404 (not saved) until Comtrade mirror data arrive
     e.get("/v1/world/onion")
+    ex = e.get("/v1/world/onion/exporters")                # 404 (not saved) until Comtrade yearly data arrive
+    for y in (ex or {}).get("years", [])[-3:]:               # the year chips on the Global tab
+        e.get("/v1/world/onion/exporters", {"year": str(y["year"])})
     e.get("/v1/costs")
     for st in states:
         e.get("/v1/eway", {"state": st["code"]})          # 404 (not saved) for a state with no e-way bill rows

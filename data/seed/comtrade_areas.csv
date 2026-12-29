@@ -1,0 +1,311 @@
+comtrade_code,name,iso3
+0,World,W00
+4,Afghanistan,AFG
+8,Albania,ALB
+10,Antarctica,ATA
+12,Algeria,DZA
+16,American Samoa,ASM
+20,Andorra,AND
+24,Angola,AGO
+28,Antigua and Barbuda,ATG
+31,Azerbaijan,AZE
+32,Argentina,ARG
+36,Australia,AUS
+40,Austria,AUT
+44,Bahamas,BHS
+48,Bahrain,BHR
+50,Bangladesh,BGD
+51,Armenia,ARM
+52,Barbados,BRB
+56,Belgium,BEL
+58,Belgium-Luxembourg (...1998),BEL
+60,Bermuda,BMU
+64,Bhutan,BTN
+68,Bolivia,BOL
+70,Bosnia and Herzegovina,BIH
+72,Botswana,BWA
+74,Bouvet Island,BVT
+76,Brazil,BRA
+80,Br. Antarctic Terr.,ATB
+84,Belize,BLZ
+86,Br. Indian Ocean Terr.,IOT
+90,Solomon Isds,SLB
+92,Br. Virgin Isds,VGB
+96,Brunei Darussalam,BRN
+100,Bulgaria,BGR
+104,Myanmar,MMR
+108,Burundi,BDI
+112,Belarus,BLR
+116,Cambodia,KHM
+120,Cameroon,CMR
+124,Canada,CAN
+129,"Caribbean, nes",A49
+132,Cabo Verde,CPV
+136,Cayman Isds,CYM
+140,Central African Republic,CAF
+144,Sri Lanka,LKA
+148,Chad,TCD
+152,Chile,CHL
+156,China,CHN
+158,"Taiwan, Province of China",TWN
+162,Christmas Isds,CXR
+166,Cocos Isds,CCK
+170,Colombia,COL
+174,Comoros,COM
+175,Mayotte (Overseas France),MYT
+178,Congo,COG
+180,DR Congo,COD
+184,Cook Isds,COK
+188,Costa Rica,CRI
+191,Croatia,HRV
+192,Cuba,CUB
+196,Cyprus,CYP
+200,Czechoslovakia (...1992),CSK
+203,Czechia,CZE
+204,Benin,BEN
+208,Denmark,DNK
+212,Dominica,DMA
+214,Dominican Republic,DOM
+218,Ecuador,ECU
+221,"Eastern Europe, nes",E29
+222,El Salvador,SLV
+226,Equatorial Guinea,GNQ
+230,Ethiopia (...1992),ETH
+231,Ethiopia,ETH
+232,Eritrea,ERI
+233,Estonia,EST
+234,Faroe Isds,FRO
+238,Falkland Isds (Malvinas),FLK
+239,South Georgia and the South Sandwich Islands,SGS
+242,Fiji,FJI
+246,Finland,FIN
+248,Åland Islands ,ALA
+250,Metropolitan France,FRA
+251,France,FRA
+254,French Guiana (Overseas France),GUF
+258,French Polynesia,PYF
+260,Fr. South Antarctic Terr.,ATF
+262,Djibouti,DJI
+266,Gabon,GAB
+268,Georgia,GEO
+270,Gambia,GMB
+275,State of Palestine,PSE
+276,Germany,DEU
+278,Dem. Rep. of Germany (...1990),DDR
+280,Fed. Rep. of Germany (...1990),DEU
+288,Ghana,GHA
+290,"Northern Africa, nes",F49
+292,Gibraltar,GIB
+296,Kiribati,KIR
+300,Greece,GRC
+304,Greenland,GRL
+308,Grenada,GRD
+312,Guadeloupe (Overseas France),GLP
+316,Guam,GUM
+320,Guatemala,GTM
+324,Guinea,GIN
+328,Guyana,GUY
+332,Haiti,HTI
+334,Heard Island and McDonald Islands,HMD
+336,Holy See (Vatican City State),VAT
+340,Honduras,HND
+344,Hong Kong,HKG
+348,Hungary,HUN
+352,Iceland,ISL
+356,India (...1974),IND
+360,Indonesia,IDN
+364,Iran,IRN
+368,Iraq,IRQ
+372,Ireland,IRL
+376,Israel,ISR
+380,Italy,ITA
+384,Côte d'Ivoire,CIV
+388,Jamaica,JAM
+392,Japan,JPN
+398,Kazakhstan,KAZ
+400,Jordan,JOR
+404,Kenya,KEN
+408,North Korea,PRK
+410,South Korea,KOR
+412,Kosovo,_KS
+414,Kuwait,KWT
+417,Kyrgyzstan,KGZ
+418,Laos,LAO
+422,Lebanon,LBN
+426,Lesotho,LSO
+428,Latvia,LVA
+430,Liberia,LBR
+434,Libya,LBY
+438,Liechtenstein ,LIE
+440,Lithuania,LTU
+442,Luxembourg,LUX
+446,Macao,MAC
+450,Madagascar,MDG
+454,Malawi,MWI
+457,Sarawak,_SK
+458,Malaysia,MYS
+459,Peninsula Malaysia (...1963),_PM
+461,Sabah (...1963),_SH
+462,Maldives,MDV
+466,Mali,MLI
+470,Malta,MLT
+471,"CACM, nes",R91
+472,"Africa CAMEU region, nes",_AC
+473,"LAIA, nes",A79
+474,Martinique (Overseas France),MTQ
+478,Mauritania,MRT
+480,Mauritius,MUS
+484,Mexico,MEX
+488,Midway Islands,_MI
+490,"Other Asia, nes",S19
+492,"Europe EU, nes",MCO
+496,Mongolia,MNG
+498,Moldova,MDA
+499,Montenegro,MNE
+500,Montserrat,MSR
+504,Morocco,MAR
+508,Mozambique,MOZ
+512,Oman,OMN
+516,Namibia,NAM
+520,Naoero,NRU
+524,Nepal,NPL
+527,"Oceania, nes",O19
+528,Netherlands,NLD
+530,Netherlands Antilles (...2010),ANT
+531,Curaçao,CUW
+532,Netherlands Antilles and Aruba (...1985),ANT
+533,Aruba,ABW
+534,Saint Maarten,SXM
+535,Bonaire,BES
+536,Neutral Zone,NTZ
+540,New Caledonia,NCL
+548,Vanuatu,VUT
+554,New Zealand,NZL
+558,Nicaragua,NIC
+562,Niger,NER
+566,Nigeria,NGA
+568,"Other Europe, nes",E19
+570,Niue,NIU
+574,Norfolk Isds,NFK
+577,"Other Africa, nes",F19
+578,"Norway, excluding Svalbard and Jan Mayen",NOR
+579,Norway,NOR
+580,N. Mariana Isds,MNP
+581,United States Minor Outlying Islands,UMI
+582,Pacific Isds (...1991),PCI
+583,FS Micronesia,FSM
+584,Marshall Isds,MHL
+585,Palau,PLW
+586,Pakistan,PAK
+588,East and West Pakistan (...1971),PAK
+590,"Panama, excl.Canal Zone (...1977)",PAN
+591,Panama,PAN
+592,Panama-Canal-Zone (...1977),PCZ
+598,Papua New Guinea,PNG
+600,Paraguay,PRY
+604,Peru,PER
+608,Philippines,PHL
+612,Pitcairn,PCN
+616,Poland,POL
+620,Portugal,PRT
+624,Guinea-Bissau,GNB
+626,Timor-Leste,TLS
+630,Puerto Rico ,PRI
+634,Qatar,QAT
+636,"Rest of America, nes",A79
+637,"North America and Central America, nes",A59
+638,Réunion (Overseas France),REU
+642,Romania,ROU
+643,Russia,RUS
+646,Rwanda,RWA
+647,Ryukyu Isd,_RI
+652,Saint Barthélemy,BLM
+654,Saint Helena,SHN
+658,"Saint Kitts, Nevis and Anguilla (...1980)",KNA
+659,Saint Kitts and Nevis,KNA
+660,Anguilla,AIA
+662,Saint Lucia,LCA
+663,Saint Martin (French part) ,MAF
+666,Saint Pierre and Miquelon,SPM
+670,Saint Vincent and the Grenadines,VCT
+674,San Marino,SMR
+678,Sao Tome and Principe,STP
+682,Saudi Arabia,SAU
+686,Senegal,SEN
+688,Serbia,SRB
+690,Seychelles,SYC
+694,Sierra Leone,SLE
+697,"Europe EFTA, nes",R20
+698,"Sikkim, Protectorate of India (...1974)",_SM
+699,India,IND
+702,Singapore,SGP
+703,Slovakia,SVK
+704,Vietnam,VNM
+705,Slovenia,SVN
+706,Somalia,SOM
+710,South Africa,ZAF
+711,Southern African Customs Union (...1999),ZA1
+716,Zimbabwe,ZWE
+717,Rhodesia Nyas (...1964),_RN
+720,Dem. Yemen (...1990),YMD
+724,Spain,ESP
+728,South Sudan,SSD
+729,Sudan,SDN
+732,Western Sahara,ESH
+736,Sudan (...2011),SDN
+740,Suriname,SUR
+744,Svalbard and Jan Mayen Islands ,SJM
+748,Eswatini,SWZ
+752,Sweden,SWE
+756,Switzerland,CHE
+757,Switzerland,CHE
+760,Syria,SYR
+762,Tajikistan,TJK
+764,Thailand,THA
+768,Togo,TGO
+772,Tokelau,TKL
+776,Tonga,TON
+780,Trinidad and Tobago,TTO
+784,United Arab Emirates,ARE
+788,Tunisia,TUN
+792,Türkiye,TUR
+795,Turkmenistan,TKM
+796,Turks and Caicos Isds,TCA
+798,Tuvalu,TUV
+800,Uganda,UGA
+804,Ukraine,UKR
+807,North Macedonia,MKD
+810,USSR (...1990),SUN
+818,Egypt,EGY
+826,United Kingdom,GBR
+830,Channel Islands ,_CI
+831,Guernsey,GGY
+832,Jersey,JEY
+833,Isle of Man ,IMN
+834,Tanzania,TZA
+835,Tanganyika (...1964),_TK
+836,Zanzibar and Pemba Isd (...1964),_ZP
+837,Bunkers,X1 
+838,Free Zones,X2 
+839,Special Categories,XX 
+840,United States of America,USA
+841,USA and Puerto Rico (...1980),USA
+842,USA,USA
+849,US Misc. Pacific Isds,PUS
+850,US Virgin Isds (...1980),VIR
+854,Burkina Faso,BFA
+858,Uruguay,URY
+860,Uzbekistan,UZB
+862,Venezuela,VEN
+866,Dem. Rep. of Vietnam (...1974),VDR
+868,Rep. of Vietnam (...1974),VNM
+872,Wake Island,_WI
+876,Wallis and Futuna Isds,WLF
+879,"Western Asia, nes",F97
+882,Samoa,WSM
+886,Arab Rep. of Yemen (...1990),YEM
+887,Yemen,YEM
+890,Yugoslavia (...1991),YUG
+891,Serbia and Montenegro (...2005),SCG
+894,Zambia,ZMB
+899,"Areas, nes",_X 

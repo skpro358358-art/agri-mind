@@ -1,21 +1,80 @@
-// Phase 3 views: who else supplies India's onion buyers (mirror trade data), world production (FAOSTAT), and
-// today's costs (exchange rate, diesel, road freight) on the Sell/Hold tab.
+// Phase 3 views: the world's top onion exporters (UN Comtrade yearly reports), who else supplies India's onion buyers
+// (mirror trade data), world production (FAOSTAT), and today's costs (exchange rate, diesel, road freight) on the
+// Sell/Hold tab.
 import { useState } from "react";
 import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { C, Card, ErrorBox, H2, Loading, P, useAsync } from "@/components/ui";
+import { C, Card, Chip, ErrorBox, H2, Loading, P, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
 import { HttpError } from "@/lib/cache";
-import { dayMonth, monthYear, pct } from "@/lib/format";
+import { dayMonth, monthYear, pct, qty } from "@/lib/format";
 import { marketName, useSession } from "@/lib/session";
-import type { Market } from "@/lib/types";
+import type { Market, WorldExporter } from "@/lib/types";
 
 const n0 = (n: number | null | undefined) => (n == null ? "–" : Math.round(n).toLocaleString("en-IN"));
 const mt = (t: number) => (t / 1e6).toLocaleString("en-IN", { maximumFractionDigits: 1 });
 
-function useLoad<T>(f: () => Promise<{ data: T }>) {
-  const r = useAsync(() => f().then((x) => x.data), []);
+function useLoad<T>(f: () => Promise<{ data: T }>, deps: unknown[] = []) {
+  const r = useAsync(() => f().then((x) => x.data), deps);
   return { ...r, none: r.error instanceof HttpError && r.error.status === 404 };
+}
+
+/** The countries that export the most fresh onion: each country's name, with its figures below it. */
+export function ExportersView() {
+  const { t } = useSession();
+  const [year, setYear] = useState<number | undefined>(undefined);      // undefined: latest well-reported year
+  const x = useLoad(() => api.worldExporters(year), [year]);
+  if (x.loading && !x.data) return <Loading />;
+  if (x.none) return <Card><P>{t("exportersWaiting")}</P></Card>;
+  if (x.error || !x.data) return <ErrorBox onRetry={x.reload} error={x.error} />;
+  const d = x.data;
+  const yearLabel = (y: { year: number; complete: boolean }) =>
+    y.complete ? String(y.year) : t("yearIncomplete", { year: y.year });
+  return (
+    <>
+      {d.years.length > 1 ? (
+        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+          {d.years.slice(-3).map((y) => (
+            <Chip key={y.year} label={yearLabel(y)} selected={y.year === d.year} onPress={() => setYear(y.year)} />
+          ))}
+        </View>
+      ) : null}
+      <P muted>{t("exportersIntro", { year: d.year })}</P>
+      {!d.complete ? <Card><P>{t("exportersPartial", { year: d.year, n: d.reporters })}</P></Card> : null}
+      <P>{t("exportersWorld", { n: mt(d.world_t), c: d.reporters })}{d.india_rank ? ` ${t("exportersIndiaRank", { n: d.india_rank })}` : ""}</P>
+      {d.exporters.map((e) => <ExporterCard key={e.code} e={e} prevYear={d.prev_year} />)}
+      {d.not_reported.length ? <P muted>{t("exportersNotReported", { year: d.year, list: d.not_reported.join(", ") })}</P> : null}
+      <P muted>{t("exportersSource")}</P>
+    </>
+  );
+}
+
+function ExporterCard({ e, prevYear }: { e: WorldExporter; prevYear: number }) {
+  const { t } = useSession();
+  const india = e.iso3 === "IND";
+  const up = (e.change_pct ?? 0) >= 0;
+  return (
+    <Card style={india ? { borderColor: C.green, borderWidth: 2, backgroundColor: C.greenSoft } : undefined}>
+      <Text style={[s.country, india && { color: C.green }]}>{e.rank}. {e.name}</Text>
+      <View style={s.headline}>
+        <Text style={s.big}>{t("exportedTonnes", { n: qty(e.tonnes) })}</Text>
+        {e.share_pct != null ? <Text style={s.share}>{t("shareOfWorld", { v: e.share_pct })}</Text> : null}
+      </View>
+      <View style={{ height: 10, backgroundColor: C.line, borderRadius: 5, marginVertical: 6 }}>
+        <View style={{ width: `${Math.min(100, e.share_pct ?? 0)}%`, height: 10, borderRadius: 5,
+                       backgroundColor: india ? C.green : "#4D8C86" }} />
+      </View>
+      {e.value_usd ? (
+        <P>{t("worthUsd", { v: Math.round(e.value_usd / 1e6).toLocaleString("en-IN"), p: e.usd_per_kg != null ? e.usd_per_kg.toFixed(2) : "–" })}</P>
+      ) : null}
+      {e.change_pct != null ? (
+        <Text style={[s.change, { color: up ? C.up : C.down }]}>{up ? "▲" : "▼"} {t("exportsVsYear", { v: pct(e.change_pct), year: prevYear })}</Text>
+      ) : <P muted>{t("newThisYear", { year: prevYear })}</P>}
+      {e.top_buyers.length ? (
+        <P>{t("mainBuyers", { list: e.top_buyers.map((b) => b.share_pct != null ? `${b.name} ${Math.round(b.share_pct)}%` : b.name).join(", ") })}</P>
+      ) : null}
+    </Card>
+  );
 }
 
 export function CompetitorsView() {
@@ -150,6 +209,11 @@ export function MarketPicker({ markets, value, onChange }: { markets: Market[]; 
 }
 
 const s = StyleSheet.create({
+  country: { fontSize: 20, fontWeight: "800", color: C.ink, marginBottom: 4 },
+  headline: { flexDirection: "row", alignItems: "baseline", gap: 10, flexWrap: "wrap" },
+  big: { fontSize: 26, fontWeight: "800", color: C.ink },
+  share: { fontSize: 16, color: C.muted, fontWeight: "600" },
+  change: { fontSize: 16, fontWeight: "700", marginVertical: 2 },
   lead: { fontSize: 17, color: C.ink, fontWeight: "700", marginBottom: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 },
   name: { flex: 2, fontSize: 16, color: C.ink },
