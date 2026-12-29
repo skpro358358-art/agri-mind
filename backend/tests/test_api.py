@@ -170,7 +170,7 @@ def test_signup_profile_subscriptions_and_brief(env):
 
     assert alerts.evaluate(conn, D) >= 2
     # the endpoint shows the last 7 days by the database clock; the fixture's alerts are dated D, so widen the window
-    kinds = {a["kind"] for a in c.get("/v1/me/alerts", params={"days": (date.today() - D).days + 7}, headers=H(tok)).json()}
+    kinds = {a["kind"] for a in c.get("/v1/me/alerts", params={"days": (datetime.now(UTC).date() - D).days + 7}, headers=H(tok)).json()}
     assert {"PRICE_ABOVE", "HEAVY_RAIN"} <= kinds
     assert alerts.evaluate(conn, D) == 0                                # same day: no duplicates
 

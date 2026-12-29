@@ -66,7 +66,8 @@ def test_exporters_endpoint_ranks_shares_change_and_buyers():
         d24 = world_exporters(year=2024, conn=conn)
         assert d24["year"] == 2024 and not d24["complete"] and [x["name"] for x in d24["exporters"]] == [
             "Netherlands", "India", "Egypt"] and d24["latest_complete"] == 2025
-        with pytest.raises(Exception):
+        from fastapi import HTTPException
+        with pytest.raises(HTTPException):
             world_exporters(year=2019, conn=conn)
 
 
