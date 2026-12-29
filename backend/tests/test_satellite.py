@@ -133,3 +133,20 @@ def test_plan_fills_this_year_before_refresh_window():
     todo = P.plan(pts, full, {1: now}, date(2026, 12, 26), now, {1: date(2026, 11, 7)})
     assert todo == [(1, 20.0, 74.0, date(2026, 1, 1), date(2026, 11, 6))]
     assert P.plan(pts, full, {1: now}, date(2026, 12, 26), now, {1: date(2026, 1, 1)}) == []
+
+
+def test_district_map_file_and_endpoint():
+    import json
+
+    from fastapi.testclient import TestClient
+
+    from app.api.satellite import GEO_DIR, district_map
+    from app.main import app
+
+    doc = json.loads((GEO_DIR / "districts-MH.json").read_text(encoding="utf-8"))
+    names = {d["name"] for d in doc["districts"]}
+    assert {"Nashik", "Pune", "Solapur", "Ahilyanagar"} <= names and len(names) == 35   # Census 2011, renamed ones current
+    assert all(d["d"].startswith("M") and d["d"].endswith("Z") for d in doc["districts"])
+    assert 0 < doc["height"] and doc["width"] == 1000 and "CC BY 2.5" in doc["source"]
+    assert district_map("mh")["state"] == "MH"
+    assert TestClient(app).get("/v1/geo/districts/KA").status_code == 404

@@ -3,6 +3,7 @@
 import { Linking, StyleSheet, Text, View } from "react-native";
 
 import { StatePicker } from "@/components/StatePicker";
+import { SatelliteMap } from "@/components/SatelliteMap";
 import { C, Card, ErrorBox, H2, Loading, P, useAccent, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
 import { HttpError } from "@/lib/cache";
@@ -201,6 +202,7 @@ export function SatelliteView() {
         : r.error || !d ? <ErrorBox onRetry={r.reload} error={r.error} /> : (
         <>
           <P muted>{t("satIntro")}</P>
+          <SatelliteMap sat={d} />
           {d.districts.map((x) => (
             <Card key={x.district}>
               <H2>{x.district}</H2>

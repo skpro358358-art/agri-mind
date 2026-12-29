@@ -56,3 +56,19 @@ test("prices in quintal, tonne and kg (1 t = 10 qtl = 1,000 kg)", () => {
   expect(pointsInUnit([{ modal: 1000, min: 800, max: null }], "kg")).toEqual([{ modal: 10, min: 8, max: null }]);
   expect(bandsInUnit([{ p10: 1, p50: 2, p90: 3 }], "t")).toEqual([{ p10: 10, p50: 20, p90: 30 }]);
 });
+
+import { ndviStep, project, sameDistrict } from "../src/lib/geo";
+
+test("map helpers: projection, greenness colour steps, district names", () => {
+  const map = { state: "MH", width: 1000, height: 800, projection: { minx: 72.6, maxy: 22.0, k: 0.94, scale: 120 }, districts: [], source: "" };
+  expect(project(map, 72.6, 22.0)).toEqual([0, 0]);
+  const [x, y] = project(map, 73.6, 21.0);
+  expect(x).toBeCloseTo(112.8, 5);
+  expect(y).toBeCloseTo(120, 5);
+  expect(ndviStep(-36.7)?.key).toBe("satMuchBelow");
+  expect(ndviStep(-2.3)?.key).toBe("satNearNormal");
+  expect(ndviStep(12)?.key).toBe("satAbove");
+  expect(ndviStep(null)).toBeNull();
+  expect(sameDistrict("Chhatrapati Sambhajinagar", "Chattrapati Sambhajinagar")).toBe(true);
+  expect(sameDistrict("Nashik", "Pune")).toBe(false);
+});

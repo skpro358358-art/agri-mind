@@ -6,8 +6,10 @@ estimates. Public, no login.
 """
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from datetime import date, timedelta
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -77,7 +79,8 @@ def water_block(rows) -> dict | None:
 @router.get("/satellite")
 def satellite(state: str = Query("MH", max_length=3), conn=Depends(get_conn)):
     with conn.cursor() as cur:
-        cur.execute("""SELECT d.name, w.name, n.date_from, n.date_to, n.ndvi_mean, n.valid_px, n.total_px
+        cur.execute("""SELECT d.name, w.name, n.date_from, n.date_to, n.ndvi_mean, n.valid_px, n.total_px,
+                              w.latitude::float, w.longitude::float
                        FROM ext.ndvi n JOIN ext.weather_points w ON w.id = n.point_id
                        JOIN ref.districts d ON d.id = w.district_id JOIN ref.states s ON s.id = d.state_id
                        WHERE s.code = %s ORDER BY n.date_from""", (state.upper(),))
@@ -95,10 +98,14 @@ def satellite(state: str = Query("MH", max_length=3), conn=Depends(get_conn)):
     by_d: dict[str, list] = defaultdict(list)
     towns: dict[str, set] = defaultdict(set)
     ends: dict[date, date] = {}
-    for dist, town, d0, d1, mean, valid, total in rows:
+    pts: dict[str, dict[str, dict]] = defaultdict(dict)       # district -> town -> {lat, lon, by window}
+    for dist, town, d0, d1, mean, valid, total, lat, lon in rows:
         by_d[dist].append((d0, mean, valid, total))
         towns[dist].add(town)
         ends[d0] = d1
+        p = pts[dist].setdefault(town, {"town": town, "lat": lat, "lon": lon, "w": {}})
+        if mean is not None and total and valid / total >= MIN_CLEAR:
+            p["w"][d0] = mean
     out = []
     for dist, rs in sorted(by_d.items()):
         ser = district_series(rs)
@@ -120,7 +127,10 @@ def satellite(state: str = Query("MH", max_length=3), conn=Depends(get_conn)):
             series.append({"from": d.isoformat(), "to": ends[d].isoformat(),
                            "ndvi": round(v[0], 3) if v[1] >= MIN_CLEAR else None, "clear_pct": round(100 * v[1]),
                            "normal": round(n_, 3) if n_ is not None else None})
-        out.append({"district": dist, "towns": sorted(towns[dist]),
+        points = [{"town": p["town"], "lat": round(p["lat"], 4), "lon": round(p["lon"], 4),
+                   "ndvi": round(p["w"][latest], 3) if latest in p["w"] else None}
+                  for p in sorted(pts[dist].values(), key=lambda p: p["town"])]
+        out.append({"district": dist, "towns": sorted(towns[dist]), "points": points,
                     "latest": {"from": latest.isoformat(), "to": ends[latest].isoformat(),
                                "ndvi": round(clear[latest][0], 3), "clear_pct": round(100 * clear[latest][1]),
                                "normal": round(nm, 3) if nm is not None else None, "normal_years": years,
@@ -135,3 +145,16 @@ def satellite(state: str = Query("MH", max_length=3), conn=Depends(get_conn)):
                     "rivers and ponds. Flooded fields during rain are often missed, so it is not a flood map. "
                     "Neither is used in price forecasts yet.",
             "source": "Sentinel-2 L2A and Sentinel-1 GRD via Copernicus Data Space Ecosystem (EU Copernicus programme)"}
+
+
+GEO_DIR = Path(__file__).resolve().parents[3] / "data" / "geo"
+
+
+@router.get("/geo/districts/{state}")
+def district_map(state: str):
+    """District outlines of a state as SVG paths (data/geo/districts-<STATE>.json, built by
+    deploy/tools/build_district_map.py from DataMeet's Census 2011 boundaries, CC BY 2.5 India)."""
+    f = GEO_DIR / f"districts-{state.upper()[:3]}.json"
+    if not f.is_file():
+        raise HTTPException(404, "No district map for this state yet")
+    return json.loads(f.read_text(encoding="utf-8"))

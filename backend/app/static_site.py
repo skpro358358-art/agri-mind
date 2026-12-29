@@ -144,6 +144,7 @@ def export(out: Path, conn, client: TestClient) -> dict:
     e.get("/v1/supply/onion/districts", {"state": "MH"})
     for st in states:
         e.get("/v1/satellite", {"state": st["code"]})     # 404 (not saved) until Sentinel-2 data are loaded
+        e.get(f"/v1/geo/districts/{st['code']}")           # 404 (not saved) for states without a map file
     for st in states:
         e.get("/v1/weather", {"state": st["code"]})       # 404 (not saved) where we have no weather points
     e.get("/v1/supply/onion/balance")

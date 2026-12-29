@@ -273,6 +273,8 @@ export interface Eway {
 export interface NdviWindow { from: string; to: string; ndvi: number | null; clear_pct: number; normal: number | null }
 export interface NdviDistrict {
   district: string; towns: string[];
+  /** Each town's point (≈5 km around it) and its greenness in the latest clear window. */
+  points?: { town: string; lat: number; lon: number; ndvi: number | null }[];
   latest: { from: string; to: string; ndvi: number; clear_pct: number; normal: number | null; normal_years: number; vs_normal_pct: number | null };
   series: NdviWindow[];
   water: WaterBlock | null;
@@ -338,4 +340,12 @@ export interface Varieties {
   varieties: { variety: string; grade: string; type: OnionType | null; note: string; date: string; min: number | null;
                modal: number; max: number | null; arrival_qtl: number | null; source: string; is_synthetic: boolean }[];
   is_synthetic: boolean;
+}
+
+/** /v1/geo/districts/{state}: district outlines as SVG paths (DataMeet, Census 2011, CC BY 2.5 India). */
+export interface DistrictMap {
+  state: string; width: number; height: number;
+  projection: { minx: number; maxy: number; k: number; scale: number };
+  districts: { name: string; census_name: string; d: string; label: [number, number] }[];
+  source: string;
 }
