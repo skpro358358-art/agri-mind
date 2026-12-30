@@ -149,4 +149,10 @@ def test_district_map_file_and_endpoint():
     assert all(d["d"].startswith("M") and d["d"].endswith("Z") for d in doc["districts"])
     assert 0 < doc["height"] and doc["width"] == 1000 and "CC BY 2.5" in doc["source"]
     assert district_map("mh")["state"] == "MH"
-    assert TestClient(app).get("/v1/geo/districts/KA").status_code == 404
+    c = TestClient(app)
+    tg = c.get("/v1/geo/districts/TG").json()                 # Telangana's districts are in Telangana, not AP
+    assert "Hyderabad" in {d["name"] for d in tg["districts"]}
+    assert "Hyderabad" not in {d["name"] for d in c.get("/v1/geo/districts/AP").json()["districts"]}
+    assert "Vijayapura" in {d["name"] for d in c.get("/v1/geo/districts/KA").json()["districts"]}   # renamed
+    assert len(list(GEO_DIR.glob("districts-*.json"))) >= 30
+    assert c.get("/v1/geo/districts/XX").status_code == 404

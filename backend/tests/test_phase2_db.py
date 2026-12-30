@@ -38,7 +38,7 @@ def test_seed_phase2(conn):
     assert out["catchment_links"] == 25
     assert X.seed_phase2(conn) == out                         # idempotent
     assert q(conn, "SELECT count(*) FROM ext.policy_events")[0][0] == 22
-    assert q(conn, "SELECT count(*) FROM ext.weather_points")[0][0] == 19
+    assert q(conn, "SELECT count(*) FROM ext.weather_points")[0][0] == 34
 
 
 def test_load_weather_and_trade(conn):

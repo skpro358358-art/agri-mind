@@ -198,11 +198,11 @@ export function SatelliteView() {
   return (
     <>
       <StatePicker value={state} onChange={setState} />
-      {r.loading && !d ? <Loading /> : none ? <Card><P>{t("noSatellite")}</P></Card>
+      {r.loading && !d ? <Loading /> : none ? <><SatelliteMap state={state} sat={null} /><Card><P>{t("noSatellite")}</P></Card></>
         : r.error || !d ? <ErrorBox onRetry={r.reload} error={r.error} /> : (
         <>
           <P muted>{t("satIntro")}</P>
-          <SatelliteMap sat={d} />
+          <SatelliteMap state={state} sat={d} />
           {d.districts.map((x) => (
             <Card key={x.district}>
               <H2>{x.district}</H2>
