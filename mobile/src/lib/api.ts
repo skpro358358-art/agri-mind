@@ -5,7 +5,7 @@ import { Platform } from "react-native";
 import { cachedGet, HttpError, type CachedResult } from "./cache";
 import * as demo from "./demo";
 import { type AdvisorBase, combineAdvisor, filterMarkets, staticPath } from "./static";
-import type { AdvisorResult, AlertItem, Commodity, ExportCountry, ExportDestinations, Forecast, Market, Me, Prefs, Prices, Range, CropSupply, DubaiOutlook, WorldExporters, MarketCompare, Accuracy, ColdStorage, OnionBalance, WeatherReport, Competitors, WorldOnion, Costs, Eway, Satellite, GovBuffer, DistrictStats, OnionStorage, BestMarketSnapshot, DistrictMap, Varieties } from "./types";
+import type { AdvisorResult, AlertItem, Commodity, ExportCountry, ExportDestinations, Forecast, Market, Me, Prefs, Prices, Range, CropSupply, DubaiOutlook, WorldExporters, MarketCompare, Accuracy, ColdStorage, OnionBalance, WeatherReport, Competitors, WorldOnion, Costs, Eway, Satellite, GovBuffer, DistrictStats, OnionStorage, BestMarketSnapshot, DistrictMap, HsCodes, Varieties } from "./types";
 
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === "1";
 // Build-time default. An empty EXPO_PUBLIC_API_URL (the "laptop" build) means: ask on first launch (src/app/server.tsx).
@@ -151,6 +151,7 @@ export const api = {
     DEMO ? Promise.reject(new HttpError(404, null)) : get(`/v1/supply/onion/districts?state=${state}`),
   govBuffer: (): Promise<CachedResult<GovBuffer>> =>
     DEMO ? Promise.reject(new HttpError(404, null)) : get(`/v1/gov/onion/buffer`),
+  hscodes: (): Promise<CachedResult<HsCodes>> => (DEMO ? Promise.reject(new HttpError(404, null)) : get("/v1/hscodes")),
   districtMap: (state: string): Promise<CachedResult<DistrictMap>> =>
     DEMO ? Promise.reject(new HttpError(404, null)) : get(`/v1/geo/districts/${state}`),
   satellite: (state = "MH"): Promise<CachedResult<Satellite>> =>

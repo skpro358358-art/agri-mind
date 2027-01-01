@@ -111,6 +111,7 @@ def export(out: Path, conn, client: TestClient) -> dict:
         e.save(f"markets_state-{st['code']}.json", ms)
         markets += ms
     commodities = e.get("/v1/commodities") or []
+    e.get("/v1/hscodes")                                    # fruit & vegetable HS/HSN code finder
     have = pairs_with_data(conn)
     main_ids = {m["id"] for m in markets}
     stats = {}

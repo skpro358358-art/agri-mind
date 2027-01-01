@@ -3,7 +3,9 @@ import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
 import { CropPicker } from "@/components/CropPicker";
-import { Banner, C, Card, ErrorBox, H1, H2, Loading, P, Screen, useAsync } from "@/components/ui";
+import { HsCodeFinder } from "@/components/HsCodeFinder";
+import { useState } from "react";
+import { Banner, C, Card, Chip, ErrorBox, H1, H2, Loading, P, Screen, useAsync } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cropColor } from "@/lib/colors";
 import { tint } from "@/lib/theme";
@@ -18,15 +20,24 @@ export function policyText(p: PolicyStatus, t: (k: Key, v?: Record<string, strin
 
 export default function Exports() {
   const { t, lang, crop, price } = useSession();
+  const [view, setView] = useState<"markets" | "hs">("markets");
   const data = useAsync(() => api.exports(crop).then((r) => r.data), [crop]);
   return (
     <Screen>
       <H1>{t("exportMarkets")}</H1>
-      <CropPicker />
-      {data.loading && !data.data ? <Loading /> : data.error || !data.data ? <ErrorBox onRetry={data.reload} error={data.error} /> : (
-        <Body d={data.data} />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <Chip label={t("hsTabMarkets")} selected={view === "markets"} onPress={() => setView("markets")} />
+        <Chip label={t("hsTab")} selected={view === "hs"} onPress={() => setView("hs")} />
+      </View>
+      {view === "hs" ? <HsCodeFinder /> : (
+        <>
+          <CropPicker />
+          {data.loading && !data.data ? <Loading /> : data.error || !data.data ? <ErrorBox onRetry={data.reload} error={data.error} /> : (
+            <Body d={data.data} />
+          )}
+          <P muted>{t("tradeSource")}</P>
+        </>
       )}
-      <P muted>{t("tradeSource")}</P>
     </Screen>
   );
 

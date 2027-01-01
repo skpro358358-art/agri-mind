@@ -349,3 +349,10 @@ export interface DistrictMap {
   districts: { name: string; census_name: string; d: string; label: [number, number] }[];
   source: string;
 }
+
+/** /v1/hscodes: an 8-digit Indian tariff item (ITC-HS) of chapter 07 or 08. */
+export interface HsCode {
+  code: string; hs6: string; heading: string; chapter: string; description: string;
+  hs6_description: string; heading_description: string; keywords: string[]; unit: string; tracked_crop: string | null;
+}
+export interface HsCodes { items: HsCode[]; chapters: Record<string, string>; sources: { name: string; url: string }[]; note: string }

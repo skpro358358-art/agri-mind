@@ -1,6 +1,6 @@
 """Global tab: the world's top onion exporters (UN Comtrade yearly data, real 2025 sample)."""
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -77,5 +77,7 @@ def test_years_to_fetch_first_run_then_two_latest_then_weekly():
         assert exporter_years(conn, date(2026, 12, 29)) == [2021, 2022, 2023, 2024, 2025]
         for y in range(2021, 2026):
             load_exporters(conn, [AnnualRecord(y, 699, 0, "070310", "EXPORT", 1e9, 4e8)], y)
-        assert exporter_years(conn, date(2026, 12, 29)) == []                     # fetched today
-        assert exporter_years(conn, date(2027, 1, 6)) == [2025, 2026]
+        today = date.today()                                  # fetched_on is the real load date
+        assert exporter_years(conn, today) == []                                  # fetched today
+        later = today + timedelta(days=8)
+        assert exporter_years(conn, later) == [later.year - 2, later.year - 1]
